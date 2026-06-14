@@ -1,0 +1,4 @@
+analytics-dashboard/node_modules/
+analytics-dashboard/dist/
+analytics-dashboard/*.local
+analytics/
