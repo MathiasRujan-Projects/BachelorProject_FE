@@ -305,6 +305,26 @@
         background: #0a0f16;
         border: 1px solid #2a3346;
       }
+      .track-map-wrap--image {
+        width: min(100%, calc(var(--track-map-max-h, 560px) * var(--track-map-ar-w, 1008) / var(--track-map-ar-h, 1193)));
+        max-height: var(--track-map-max-h, 560px);
+        aspect-ratio: var(--track-map-ar-w, 1008) / var(--track-map-ar-h, 1193);
+        margin: 0 auto;
+      }
+      .track-map-wrap--image canvas#trackMap {
+        width: 100%;
+        height: 100%;
+        max-height: none;
+        object-fit: unset;
+      }
+      .map-calibrator-link {
+        font-size: 0.78rem;
+        color: #80a6ff;
+        text-decoration: none;
+      }
+      .map-calibrator-link:hover {
+        text-decoration: underline;
+      }
       .track-map-handles {
         position: absolute;
         inset: 0;
@@ -725,6 +745,8 @@
         <nav>
           <a href="#" class="active" aria-current="page">Live</a>
           <a href="/analytics/">Analytics</a>
+          <a href="tools/map-testing.html">Map testing</a>
+          <a href="tools/map-calibrator.html">Calibrator</a>
         </nav>
       </header>
     <div class="app-layout">
@@ -943,6 +965,7 @@
           <div class="kv"><span class="muted">Track</span><strong id="trackName">Unknown</strong></div>
           <div class="kv"><span class="muted">Track length</span><strong id="trackLength">0 m</strong></div>
           <div class="kv"><span class="muted">Map status</span><strong id="mapStatus">Calibrating...</strong></div>
+          <div class="kv"><span class="muted">Map calibration</span><a class="map-calibrator-link" href="tools/map-calibrator.html" target="_blank" rel="noopener">Open calibrator tool</a></div>
           <div class="kv"><span class="muted">Capture</span><strong id="captureStatusText">Idle</strong></div>
         </article>
       </section>
@@ -1030,6 +1053,9 @@
       const towerSessionMode = document.getElementById("towerSessionMode");
       const towerLapInfo = document.getElementById("towerLapInfo");
       let mockPreviewActive = false;
+      let mockAnimRafId = 0;
+      let mockAnimStartMs = null;
+      const MOCK_LAP_TIME_MS = 82478;
       const SESSION_TYPE_LABELS = {
         1: "P1",
         2: "P2",
@@ -1056,6 +1082,9 @@
         8: "#FF8000",
         9: "#52E252",
       };
+      /** Dot radii on track map (200% larger than previous 4.5 / 3 px). */
+      const MAP_DOT_RADIUS_PLAYER = 13.5;
+      const MAP_DOT_RADIUS_OTHER = 9;
       const dbToolStatusEl = document.getElementById("dbToolStatus");
       /** 180 = flip schermo come da progetto; altri valori disattivano quel flip. */
       const MAP_ROTATION_DEG = 180;
@@ -1162,6 +1191,18 @@
       let trackModelFetchPending = false;
       let trackModelPendingFetchSlug = "";
       let trackModelFetchGeneration = 0;
+      let loadedTrackMapConfig = null;
+      let loadedTrackMapConfigSlug = "";
+      let trackMapConfigResolvedForSlug = "";
+      let trackMapConfigResolutionComplete = false;
+      let trackMapConfigIsMissing = false;
+      let trackMapConfigFetchPending = false;
+      let trackMapConfigPendingFetchSlug = "";
+      let trackMapConfigFetchGeneration = 0;
+      let loadedTrackMapImage = null;
+      let loadedTrackMapImageSlug = "";
+      let trackMapImageLoadPending = false;
+      const trackMapWrapEl = document.getElementById("trackMapWrap");
 
       function isKnownTrackName(name) {
         const s = String(name || "").trim();
@@ -1176,7 +1217,11 @@
         const mapFrozen = Boolean(trackMap.frozen);
         const points = trackMap.points || [];
         const hasLiveOutline = points.length >= 2 || mapFrozen;
-        if (loadedTrackModel) {
+        if (loadedTrackMapConfig && loadedTrackMapImage) {
+          mapStatusEl.textContent = loadedTrackMapConfig.calibrated
+            ? "Using AC track map"
+            : "AC map loaded — open calibrator to align";
+        } else if (loadedTrackModel) {
           mapStatusEl.textContent = "Using saved track model";
         } else if (mapFrozen) {
           mapStatusEl.textContent = "Locked circuit map";
@@ -1200,7 +1245,8 @@
           session.track_name,
           Array.isArray(data.cars_progress) ? data.cars_progress : [],
           Number(session.track_length_m || 0),
-          Number(data.player_car_index ?? 0)
+          Number(data.player_car_index ?? 0),
+          Array.isArray(data.participants) ? data.participants : []
         );
       }
 
@@ -1336,9 +1382,311 @@
         return { x: Number(points[points.length - 1].x), z: Number(points[points.length - 1].z) };
       }
 
-      function drawTrackMap(points, position, frozen, cars, trackName, carsProgress, trackLength, playerCarIndex) {
-        const w = trackMapCanvas.width;
-        const h = trackMapCanvas.height;
+      function getMapPixelScale(config) {
+        const ini = config.map_ini || {};
+        const refW = Number(ini.WIDTH) || Number(config.image_width) || 1;
+        const imgW = Number(config.image_width) || refW;
+        return imgW / refW;
+      }
+
+      function f1ToAcWorld(x, z, matrix) {
+        const m = matrix || {};
+        return {
+          x: Number(m.a || 1) * x + Number(m.b || 0) * z + Number(m.tx || 0),
+          z: Number(m.c || 0) * x + Number(m.d || 1) * z + Number(m.tz || 0),
+        };
+      }
+
+      function acWorldToPixel(acX, acZ, ini, pixelScale) {
+        return {
+          x: (acX + ini.X_OFFSET) * ini.SCALE_FACTOR * pixelScale + ini.MARGIN * pixelScale,
+          y: (acZ + ini.Z_OFFSET) * ini.SCALE_FACTOR * pixelScale + ini.MARGIN * pixelScale,
+        };
+      }
+
+      function f1WorldToMapPixel(x, z, config) {
+        const ac = f1ToAcWorld(x, z, config.f1_to_ac);
+        const px = acWorldToPixel(ac.x, ac.z, config.map_ini, getMapPixelScale(config));
+        if (config.mirror_x) {
+          px.x = Number(config.image_width || trackMapCanvas.width) - px.x;
+        }
+        return px;
+      }
+
+      function getPixelByProgressFromPath(pixelPath, progress) {
+        if (!Array.isArray(pixelPath) || pixelPath.length === 0) return null;
+        const p = Math.max(0, Math.min(1, Number(progress || 0)));
+        let prev = pixelPath[0];
+        for (let i = 1; i < pixelPath.length; i += 1) {
+          const curr = pixelPath[i];
+          if (Number(curr.progress) >= p) {
+            const a = Number(prev.progress);
+            const b = Number(curr.progress);
+            const ratio = b > a ? (p - a) / (b - a) : 0;
+            return {
+              x: Number(prev.px) + (Number(curr.px) - Number(prev.px)) * ratio,
+              y: Number(prev.py) + (Number(curr.py) - Number(prev.py)) * ratio,
+            };
+          }
+          prev = curr;
+        }
+        const last = pixelPath[pixelPath.length - 1];
+        return { x: Number(last.px), y: Number(last.py) };
+      }
+
+      function getTangentAngleOnPixelPath(pixelPath, progress) {
+        const delta = 0.002;
+        const p0 = getPixelByProgressFromPath(pixelPath, (progress - delta + 1) % 1);
+        const p1 = getPixelByProgressFromPath(pixelPath, (progress + delta) % 1);
+        if (!p0 || !p1) return 0;
+        return Math.atan2(p1.y - p0.y, p1.x - p0.x);
+      }
+
+      function drawCheckeredStartLine(x, y, tangentAngle) {
+        const cols = 2;
+        const rows = 6;
+        const cell = 4;
+        const w = cols * cell;
+        const h = rows * cell;
+        const offset = 10;
+        const nx = -Math.sin(tangentAngle);
+        const ny = Math.cos(tangentAngle);
+
+        trackMapCtx.save();
+        trackMapCtx.translate(x + nx * offset, y + ny * offset);
+        trackMapCtx.rotate(tangentAngle);
+        trackMapCtx.translate(-w / 2, -h / 2);
+        for (let r = 0; r < rows; r += 1) {
+          for (let c = 0; c < cols; c += 1) {
+            trackMapCtx.fillStyle = (r + c) % 2 === 0 ? "#ffffff" : "#101010";
+            trackMapCtx.fillRect(c * cell, r * cell, cell, cell);
+          }
+        }
+        trackMapCtx.strokeStyle = "#ffffff";
+        trackMapCtx.lineWidth = 1.2;
+        trackMapCtx.strokeRect(0, 0, w, h);
+        trackMapCtx.restore();
+      }
+
+      async function ensureTrackMapImageLoaded(slug, config) {
+        if (!slug || !config) return;
+        if (loadedTrackMapImage && loadedTrackMapImageSlug === slug) return;
+        if (trackMapImageLoadPending) return;
+        trackMapImageLoadPending = true;
+        try {
+          const response = await fetch(`http://localhost:8000/track-image/${slug}`);
+          if (!response.ok) throw new Error(String(response.status));
+          const blob = await response.blob();
+          const img = new Image();
+          img.src = URL.createObjectURL(blob);
+          await new Promise((resolve, reject) => {
+            img.onload = resolve;
+            img.onerror = reject;
+          });
+          loadedTrackMapImage = img;
+          loadedTrackMapImageSlug = slug;
+          trackMapWrapEl.classList.add("track-map-wrap--image");
+          updateMapFromLastRender();
+        } catch (_error) {
+          loadedTrackMapImage = null;
+          loadedTrackMapImageSlug = "";
+          trackMapWrapEl.classList.remove("track-map-wrap--image");
+        } finally {
+          trackMapImageLoadPending = false;
+        }
+      }
+
+      async function ensureTrackMapConfigLoaded(trackName) {
+        const slug = slugifyTrackName(trackName);
+        if (!slug || !isKnownTrackName(trackName)) {
+          loadedTrackMapConfig = null;
+          loadedTrackMapConfigSlug = "";
+          trackMapConfigResolvedForSlug = "";
+          trackMapConfigResolutionComplete = true;
+          trackMapConfigIsMissing = false;
+          trackMapConfigFetchPending = false;
+          trackMapConfigPendingFetchSlug = "";
+          loadedTrackMapImage = null;
+          loadedTrackMapImageSlug = "";
+          trackMapWrapEl.classList.remove("track-map-wrap--image");
+          return;
+        }
+        if (slug === trackMapConfigResolvedForSlug && trackMapConfigResolutionComplete) {
+          return;
+        }
+        if (trackMapConfigFetchPending && trackMapConfigPendingFetchSlug === slug) {
+          return;
+        }
+        const myGen = ++trackMapConfigFetchGeneration;
+        trackMapConfigFetchPending = true;
+        trackMapConfigPendingFetchSlug = slug;
+        trackMapConfigResolutionComplete = false;
+        if (loadedTrackMapConfigSlug !== slug) {
+          loadedTrackMapConfig = null;
+          loadedTrackMapConfigSlug = "";
+          loadedTrackMapImage = null;
+          loadedTrackMapImageSlug = "";
+        }
+        try {
+          const response = await fetch(`http://localhost:8000/track-map-config/${slug}`);
+          if (myGen !== trackMapConfigFetchGeneration) return;
+          if (!response.ok) {
+            loadedTrackMapConfig = null;
+            loadedTrackMapConfigSlug = slug;
+            trackMapConfigIsMissing = true;
+          } else {
+            loadedTrackMapConfig = await response.json();
+            loadedTrackMapConfigSlug = slug;
+            trackMapConfigIsMissing = false;
+            await ensureTrackMapImageLoaded(slug, loadedTrackMapConfig);
+          }
+          trackMapConfigResolvedForSlug = slug;
+          trackMapConfigResolutionComplete = true;
+        } catch (_error) {
+          if (myGen !== trackMapConfigFetchGeneration) return;
+          loadedTrackMapConfig = null;
+          loadedTrackMapConfigSlug = slug;
+          trackMapConfigIsMissing = true;
+          trackMapConfigResolvedForSlug = slug;
+          trackMapConfigResolutionComplete = true;
+        } finally {
+          if (myGen === trackMapConfigFetchGeneration) {
+            trackMapConfigFetchPending = false;
+            trackMapConfigPendingFetchSlug = "";
+            updateMapFromLastRender();
+          }
+        }
+      }
+
+      function drawTrackMapWithImage(
+        position,
+        cars,
+        carsProgress,
+        trackLength,
+        playerCarIndex,
+        participants,
+        config,
+        image
+      ) {
+        const iw = Number(config.image_width || image.width);
+        const ih = Number(config.image_height || image.height);
+        if (trackMapCanvas.width !== iw || trackMapCanvas.height !== ih) {
+          trackMapCanvas.width = iw;
+          trackMapCanvas.height = ih;
+        }
+        trackMapWrapEl.classList.add("track-map-wrap--image");
+        trackMapWrapEl.style.setProperty("--track-map-ar-w", String(iw));
+        trackMapWrapEl.style.setProperty("--track-map-ar-h", String(ih));
+        trackMapWrapEl.style.aspectRatio = `${iw} / ${ih}`;
+        trackMapCanvas.style.width = "100%";
+        trackMapCanvas.style.height = "100%";
+
+        trackMapCtx.clearRect(0, 0, iw, ih);
+        trackMapCtx.drawImage(image, 0, 0, iw, ih);
+
+        const mapPoint = (p) => f1WorldToMapPixel(Number(p.x), Number(p.z), config);
+        const pixelPath = Array.isArray(config.pixel_path) ? config.pixel_path : null;
+        const sfProgress = Number(config.start_finish?.progress);
+        if (pixelPath && Number.isFinite(sfProgress)) {
+          const sfPos = getPixelByProgressFromPath(pixelPath, sfProgress);
+          if (sfPos) {
+            drawCheckeredStartLine(
+              sfPos.x,
+              sfPos.y,
+              getTangentAngleOnPixelPath(pixelPath, sfProgress)
+            );
+          }
+        }
+
+        const teamColorByIdx = buildTeamColorByCarIndex(participants);
+
+        if (Array.isArray(carsProgress) && carsProgress.length > 0 && Number(trackLength) > 1000) {
+          for (const car of carsProgress) {
+            const lapDistance = Number(car.lap_distance_m || 0);
+            const resultStatus = Number(car.result_status || 0);
+            if (!Number.isFinite(lapDistance) || resultStatus <= 1) continue;
+            const progress = ((((lapDistance % trackLength) + trackLength) % trackLength) / trackLength);
+            let dot = pixelPath ? getPixelByProgressFromPath(pixelPath, progress) : null;
+            if (!dot && loadedTrackModel && Array.isArray(loadedTrackModel.points)) {
+              const source = getPointByProgressFromModel(loadedTrackModel.points, progress);
+              dot = source ? mapPoint(source) : null;
+            }
+            if (!dot) continue;
+            const carIndex = Number(car.index);
+            const isPlayer = carIndex === Number(playerCarIndex);
+            drawMapCarDot(
+              trackMapCtx,
+              dot.x,
+              dot.y,
+              isPlayer,
+              teamColorForCarIndex(teamColorByIdx, carIndex)
+            );
+          }
+        } else if (Array.isArray(cars) && cars.length > 0) {
+          for (let i = 0; i < cars.length; i += 1) {
+            const car = cars[i];
+            if (!Number.isFinite(Number(car.x)) || !Number.isFinite(Number(car.z))) continue;
+            const dot = mapPoint(car);
+            const carIndex = Number.isFinite(Number(car.index)) ? Number(car.index) : i;
+            const isPlayer =
+              carIndex === Number(playerCarIndex) ||
+              (position &&
+                Math.abs(Number(car.x) - Number(position.x || 0)) < 0.2 &&
+                Math.abs(Number(car.z) - Number(position.z || 0)) < 0.2);
+            drawMapCarDot(
+              trackMapCtx,
+              dot.x,
+              dot.y,
+              isPlayer,
+              teamColorForCarIndex(teamColorByIdx, carIndex)
+            );
+          }
+        }
+      }
+
+      function drawTrackMap(
+        points,
+        position,
+        frozen,
+        cars,
+        trackName,
+        carsProgress,
+        trackLength,
+        playerCarIndex,
+        participants
+      ) {
+        if (
+          loadedTrackMapConfig &&
+          loadedTrackMapImage &&
+          loadedTrackMapConfigSlug === slugifyTrackName(trackName)
+        ) {
+          drawTrackMapWithImage(
+            position,
+            cars,
+            carsProgress,
+            trackLength,
+            playerCarIndex,
+            participants,
+            loadedTrackMapConfig,
+            loadedTrackMapImage
+          );
+          return;
+        }
+
+        let w = trackMapCanvas.width;
+        let h = trackMapCanvas.height;
+        if (trackMapWrapEl.classList.contains("track-map-wrap--image")) {
+          trackMapWrapEl.classList.remove("track-map-wrap--image");
+          trackMapWrapEl.style.aspectRatio = "";
+          trackMapWrapEl.style.removeProperty("--track-map-ar-w");
+          trackMapWrapEl.style.removeProperty("--track-map-ar-h");
+          trackMapCanvas.style.width = "100%";
+          trackMapCanvas.style.height = "340px";
+          trackMapCanvas.width = 900;
+          trackMapCanvas.height = 260;
+          w = trackMapCanvas.width;
+          h = trackMapCanvas.height;
+        }
         trackMapCtx.clearRect(0, 0, w, h);
         trackMapCtx.fillStyle = "#0a0f16";
         trackMapCtx.fillRect(0, 0, w, h);
@@ -1485,6 +1833,8 @@
         }
         trackMapCtx.stroke();
 
+        const teamColorByIdx = buildTeamColorByCarIndex(participants);
+
         if (Array.isArray(carsProgress) && carsProgress.length > 0 && Number(trackLength) > 1000) {
           for (const car of carsProgress) {
             const lapDistance = Number(car.lap_distance_m || 0);
@@ -1496,33 +1846,45 @@
               : null;
             const dot = source ? mapPoint(source) : null;
             if (!dot) continue;
-            const isPlayer = Number(car.index) === Number(playerCarIndex);
-            trackMapCtx.fillStyle = isPlayer ? "#ff5b3d" : "#80a6ff";
-            trackMapCtx.beginPath();
-            trackMapCtx.arc(dot.x, dot.y, isPlayer ? 4.5 : 3, 0, Math.PI * 2);
-            trackMapCtx.fill();
+            const carIndex = Number(car.index);
+            drawMapCarDot(
+              trackMapCtx,
+              dot.x,
+              dot.y,
+              carIndex === Number(playerCarIndex),
+              teamColorForCarIndex(teamColorByIdx, carIndex)
+            );
           }
         } else if (Array.isArray(cars) && cars.length > 0) {
-          for (const car of cars) {
+          for (let i = 0; i < cars.length; i += 1) {
+            const car = cars[i];
             if (!Number.isFinite(Number(car.x)) || !Number.isFinite(Number(car.z))) continue;
             const dot = mapPoint(car);
+            const carIndex = Number.isFinite(Number(car.index)) ? Number(car.index) : i;
             const isPlayer =
-              position &&
-              Math.abs(Number(car.x) - Number(position.x || 0)) < 0.2 &&
-              Math.abs(Number(car.z) - Number(position.z || 0)) < 0.2;
-            trackMapCtx.fillStyle = isPlayer ? "#ff5b3d" : "#80a6ff";
-            trackMapCtx.beginPath();
-            trackMapCtx.arc(dot.x, dot.y, isPlayer ? 4.5 : 3, 0, Math.PI * 2);
-            trackMapCtx.fill();
+              carIndex === Number(playerCarIndex) ||
+              (position &&
+                Math.abs(Number(car.x) - Number(position.x || 0)) < 0.2 &&
+                Math.abs(Number(car.z) - Number(position.z || 0)) < 0.2);
+            drawMapCarDot(
+              trackMapCtx,
+              dot.x,
+              dot.y,
+              isPlayer,
+              teamColorForCarIndex(teamColorByIdx, carIndex)
+            );
           }
         }
 
         if (position && Number.isFinite(Number(position.x)) && Number.isFinite(Number(position.z))) {
           const me = mapPoint(position);
-          trackMapCtx.fillStyle = "#ff5b3d";
-          trackMapCtx.beginPath();
-          trackMapCtx.arc(me.x, me.y, 5.5, 0, Math.PI * 2);
-          trackMapCtx.fill();
+          drawMapCarDot(
+            trackMapCtx,
+            me.x,
+            me.y,
+            true,
+            teamColorForCarIndex(teamColorByIdx, playerCarIndex)
+          );
         }
 
         trackMapCtx.restore();
@@ -1736,6 +2098,35 @@
         return id;
       }
 
+      function buildTeamColorByCarIndex(participants) {
+        const map = new Map();
+        if (!Array.isArray(participants)) return map;
+        for (const entry of participants) {
+          const idx = Number(entry.vehicle_idx);
+          if (!Number.isFinite(idx)) continue;
+          const teamId = normalizeTeamId(entry.team_id);
+          map.set(idx, TEAM_COLORS[teamId] || "#6b7280");
+        }
+        return map;
+      }
+
+      function teamColorForCarIndex(teamColorByIdx, carIndex) {
+        return teamColorByIdx.get(Number(carIndex)) || "#6b7280";
+      }
+
+      function drawMapCarDot(ctx, x, y, isPlayer, teamColor) {
+        const radius = isPlayer ? MAP_DOT_RADIUS_PLAYER : MAP_DOT_RADIUS_OTHER;
+        ctx.save();
+        ctx.fillStyle = teamColor;
+        ctx.strokeStyle = isPlayer ? "#ffffff" : "rgba(255,255,255,0.85)";
+        ctx.lineWidth = isPlayer ? 2.5 : 1.5;
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
       function driverCodeFromName(name) {
         const clean = String(name || "")
           .trim()
@@ -1843,6 +2234,9 @@
           .join("");
       }
 
+      const MOCK_MELBOURNE_TRACK_LENGTH_M = 5276;
+      const MOCK_MELBOURNE_LAP_START_M = Math.round(MOCK_MELBOURNE_TRACK_LENGTH_M * 0.138);
+
       function buildMockTowerData() {
         // [name, team_id, visual compound, delta_ms] — 16 soft, 17 medium, 18 hard, 7 inter, 8 wet
         const mockGrid = [
@@ -1881,8 +2275,8 @@
           delta_to_car_in_front_ms: idx === 0 ? 0 : Math.max(0, row[3] - mockGrid[idx - 1][3]),
           current_lap_num: 4,
           pit_status: 0,
-          lap_distance_m: 1200 + idx * 8,
-          total_distance_m: 18000 + idx * 40,
+          lap_distance_m: MOCK_MELBOURNE_LAP_START_M + idx * 18,
+          total_distance_m: MOCK_MELBOURNE_LAP_START_M + 12000 + idx * 40,
           result_status: 2,
         }));
         const cars_compounds = mockGrid.map((row, idx) => ({
@@ -1936,7 +2330,7 @@
           sector_3_ms: 20891,
           current_lap_num: 12,
           current_sector: 2,
-          lap_distance_m: 1840.0,
+          lap_distance_m: 728,
           total_distance_m: 24850.0,
         },
         fuel: {
@@ -1960,47 +2354,130 @@
           regulations_2026: true,
         },
         session: {
-          track_name: "Monza",
-          track_length_m: 5793,
-          track_id: 11,
-          total_laps: 50,
+          track_name: "Melbourne",
+          track_length_m: MOCK_MELBOURNE_TRACK_LENGTH_M,
+          track_id: 0,
+          total_laps: 58,
           session_type: 15,
         },
         participants: MOCK_TOWER.participants,
         cars_compounds: MOCK_TOWER.cars_compounds,
-        position: { x: 12.4, z: -48.2 },
+        position: { x: -86.218, z: 491.851 },
         player_car_index: 0,
         track_map: {
           frozen: false,
-          points: [
-            { x: 0, z: 0 },
-            { x: 18, z: -12 },
-            { x: 42, z: -28 },
-            { x: 68, z: -22 },
-            { x: 92, z: 4 },
-            { x: 88, z: 36 },
-            { x: 54, z: 58 },
-            { x: 18, z: 52 },
-            { x: -8, z: 28 },
-            { x: -4, z: 4 },
-            { x: 0, z: 0 },
-          ],
+          points: [],
         },
-        cars: [
-          { index: 0, x: 12.4, z: -48.2 },
-          { index: 1, x: 8.1, z: -52.0 },
-          { index: 2, x: 16.8, z: -44.5 },
-        ],
+        cars: [],
         cars_progress: MOCK_TOWER.cars_progress,
       };
 
-      function loadMockTelemetry() {
+      function getMockStartFinishProgress() {
+        return Number(loadedTrackMapConfig?.start_finish?.progress ?? 0.138);
+      }
+
+      function waitForMockMapAssets(slug, timeoutMs = 15000) {
+        const trackName = slug === "melbourne" ? "Melbourne" : slug;
+        return new Promise((resolve, reject) => {
+          const started = performance.now();
+          const tick = () => {
+            ensureTrackModelLoaded(trackName);
+            ensureTrackMapConfigLoaded(trackName);
+            const modelReady =
+              trackModelResolutionComplete &&
+              loadedTrackModelSlug === slug &&
+              loadedTrackModel &&
+              Array.isArray(loadedTrackModel.points) &&
+              loadedTrackModel.points.length > 0;
+            const mapReady =
+              trackMapConfigResolutionComplete &&
+              loadedTrackMapConfigSlug === slug &&
+              loadedTrackMapImage &&
+              loadedTrackMapConfig &&
+              Array.isArray(loadedTrackMapConfig.pixel_path) &&
+              loadedTrackMapConfig.pixel_path.length > 0;
+            if (modelReady && mapReady) {
+              resolve();
+              return;
+            }
+            if (performance.now() - started > timeoutMs) {
+              reject(new Error("Timed out waiting for Melbourne map assets"));
+              return;
+            }
+            setTimeout(tick, 50);
+          };
+          tick();
+        });
+      }
+
+      function buildAnimatedMockTelemetry(elapsedMs) {
+        const trackLen = MOCK_MELBOURNE_TRACK_LENGTH_M;
+        const sfProgress = getMockStartFinishProgress();
+        const lapPhase = (elapsedMs % MOCK_LAP_TIME_MS) / MOCK_LAP_TIME_MS;
+        const leaderDistance = (sfProgress * trackLen + lapPhase * trackLen) % trackLen;
+        const pathProgress = leaderDistance / trackLen;
+
+        const cars_progress = MOCK_TOWER.cars_progress.map((car, idx) => ({
+          ...car,
+          lap_distance_m: (leaderDistance + idx * 35) % trackLen,
+        }));
+
+        let position = { ...MOCK_TELEMETRY.position };
+        if (loadedTrackModel?.points?.length) {
+          const pt = getPointByProgressFromModel(loadedTrackModel.points, pathProgress);
+          if (pt) position = { x: pt.x, z: pt.z };
+        }
+
+        return {
+          ...MOCK_TELEMETRY,
+          speed: 180 + Math.round(110 * (0.5 + 0.5 * Math.sin(lapPhase * Math.PI * 2))),
+          throttle: Math.max(0, Math.min(1, 0.55 + 0.4 * Math.sin(lapPhase * Math.PI * 2))),
+          brake: lapPhase > 0.72 && lapPhase < 0.78 ? 0.88 : 0,
+          lap: {
+            ...MOCK_TELEMETRY.lap,
+            current_ms: Math.round(lapPhase * MOCK_LAP_TIME_MS),
+            lap_distance_m: leaderDistance,
+          },
+          position,
+          cars: [],
+          cars_progress,
+        };
+      }
+
+      function mockAnimationFrame(timestamp) {
+        if (!mockPreviewActive) return;
+        if (mockAnimStartMs == null) mockAnimStartMs = timestamp;
+        const elapsed = timestamp - mockAnimStartMs;
+        render(buildAnimatedMockTelemetry(elapsed));
+        mockAnimRafId = requestAnimationFrame(mockAnimationFrame);
+      }
+
+      function stopMockAnimation() {
+        cancelAnimationFrame(mockAnimRafId);
+        mockAnimRafId = 0;
+        mockAnimStartMs = null;
+      }
+
+      async function loadMockTelemetry() {
         mockPreviewActive = true;
-        render(MOCK_TELEMETRY);
-        statusEl.textContent = "Mock preview — refresh page to return to live data";
+        stopMockAnimation();
+        statusEl.textContent = "Mock preview — loading Melbourne map...";
         statusEl.classList.remove("waiting", "error");
+        setDbToolStatus("Loading Melbourne map assets for mock preview...", null);
+        try {
+          await waitForMockMapAssets("melbourne");
+        } catch (error) {
+          mockPreviewActive = false;
+          statusEl.textContent = "Mock preview failed — is the backend running?";
+          statusEl.classList.add("error");
+          setDbToolStatus(error.message, "err");
+          return;
+        }
+        mockAnimStartMs = null;
+        mockAnimRafId = requestAnimationFrame(mockAnimationFrame);
+        statusEl.textContent = "Mock preview — refresh page to return to live data";
         statusEl.classList.add("live");
-        setDbToolStatus("Mock telemetry loaded (soft tyres, mixed temps).", "ok");
+        setDbToolStatus("Mock telemetry running (Melbourne lap replay).", "ok");
       }
 
       function render(data) {
@@ -2027,6 +2504,7 @@
         const brakesTemp = Array.isArray(tyres.brakes_temp) ? tyres.brakes_temp : [0, 0, 0, 0];
         const tyreDetail = data.tyre_data || {};
         ensureTrackModelLoaded(session.track_name);
+        ensureTrackMapConfigLoaded(session.track_name);
 
         speedEl.textContent = String(Math.round(speed));
         throttleFillEl.style.width = `${throttle * 100}%`;
@@ -2093,7 +2571,11 @@
         trackLengthEl.textContent = `${Math.round(Number(session.track_length_m || 0))} m`;
         const pts = trackMap.points || [];
         const hasLiveOutline = pts.length >= 2 || mapFrozen;
-        if (loadedTrackModel) {
+        if (loadedTrackMapConfig && loadedTrackMapImage) {
+          mapStatusEl.textContent = loadedTrackMapConfig.calibrated
+            ? "Using AC track map"
+            : "AC map loaded — open calibrator to align";
+        } else if (loadedTrackModel) {
           mapStatusEl.textContent = "Using saved track model";
         } else if (mapFrozen) {
           mapStatusEl.textContent = "Locked circuit map";
@@ -2117,7 +2599,8 @@
           session.track_name,
           carsProgress,
           Number(session.track_length_m || 0),
-          playerCarIndex
+          playerCarIndex,
+          Array.isArray(data.participants) ? data.participants : []
         );
 
         if (gearValue === 0) gearEl.textContent = "N";
