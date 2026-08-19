@@ -237,6 +237,7 @@
           <strong style="font-size: 0.88rem">Manual anchor points</strong>
           <p class="hint">
             After global alignment, enable anchors and drag yellow handles onto the track centerline.
+            Click-drag on empty space to box-select multiple anchors, then drag any selected one to move them together.
             Rebuild densifies spacing while keeping your existing warp — drag a few at 15 m, then rebuild at 9 m.
           </p>
           <label><input id="enableAnchors" type="checkbox" /> Enable draggable anchors</label>
@@ -286,7 +287,7 @@
           <canvas id="canvas"></canvas>
         </div>
         <p class="hint" style="margin: 10px 0 0">
-          Scroll wheel to zoom · Shift + drag or middle-click drag to pan · Drag yellow anchors when enabled
+          Scroll wheel to zoom · Shift + drag or middle-click drag to pan · Drag yellow anchors when enabled · Click-drag empty space to multi-select
         </p>
       </div>
     </main>
@@ -333,8 +334,48 @@
       let panning = false;
       let panStart = null;
       let draggingAnchorIndex = -1;
+      let dragOrigin = null;
+      let dragStartPositions = null;
       let selectedAnchorIndex = -1;
+      let selectedAnchorIndices = new Set();
+      let marquee = null;
       let startFinish = null;
+
+      function setSelectedAnchors(indices, primaryIndex = -1) {
+        selectedAnchorIndices = new Set(indices);
+        if (primaryIndex >= 0 && selectedAnchorIndices.has(primaryIndex)) {
+          selectedAnchorIndex = primaryIndex;
+        } else if (selectedAnchorIndices.size > 0) {
+          selectedAnchorIndex = [...selectedAnchorIndices][0];
+        } else {
+          selectedAnchorIndex = -1;
+        }
+      }
+
+      function clearSelectedAnchors() {
+        selectedAnchorIndices = new Set();
+        selectedAnchorIndex = -1;
+      }
+
+      function normalizeRect(a, b) {
+        return {
+          left: Math.min(a.x, b.x),
+          right: Math.max(a.x, b.x),
+          top: Math.min(a.y, b.y),
+          bottom: Math.max(a.y, b.y),
+        };
+      }
+
+      function anchorsInImageRect(rect) {
+        const hits = [];
+        for (let i = 0; i < anchors.length; i += 1) {
+          const a = anchors[i];
+          if (a.px >= rect.left && a.px <= rect.right && a.py >= rect.top && a.py <= rect.bottom) {
+            hits.push(i);
+          }
+        }
+        return hits;
+      }
 
       function setStatus(text, kind) {
         statusEl.textContent = text;
@@ -494,7 +535,9 @@
       function updateStartFinishUi() {
         const matchEl = document.getElementById("sfMatchInfo");
         const currentEl = document.getElementById("sfCurrentInfo");
-        if (selectedAnchorIndex >= 0 && anchors[selectedAnchorIndex]) {
+        if (selectedAnchorIndices.size > 1) {
+          matchEl.textContent = `${selectedAnchorIndices.size} anchors selected. Drag any one to move them together.`;
+        } else if (selectedAnchorIndex >= 0 && anchors[selectedAnchorIndex]) {
           const a = anchors[selectedAnchorIndex];
           const tp = getTracePointAtProgress(a.progress);
           matchEl.textContent = `Selected anchor #${selectedAnchorIndex} · progress ${Number(a.progress).toFixed(4)}${
@@ -712,10 +755,15 @@
         }
 
         startFinish = config.start_finish ? { ...config.start_finish } : null;
-        selectedAnchorIndex =
+        const sfIndex =
           startFinish && Number.isFinite(Number(startFinish.anchor_index))
             ? Number(startFinish.anchor_index)
             : -1;
+        if (sfIndex >= 0) {
+          setSelectedAnchors([sfIndex], sfIndex);
+        } else {
+          clearSelectedAnchors();
+        }
         if (startFinish?.f1_x != null) {
           document.getElementById("sfCoordX").value = String(startFinish.f1_x);
         }
@@ -832,7 +880,7 @@
               startFinish &&
               (i === Number(startFinish.anchor_index) ||
                 Math.abs(a.progress - Number(startFinish.progress)) < 1e-5);
-            const isSelected = i === selectedAnchorIndex;
+            const isSelected = selectedAnchorIndices.has(i);
             const isDragging = i === draggingAnchorIndex;
             let fill = "#ffd54a";
             let stroke = "#ffffff";
@@ -843,7 +891,7 @@
               fill = "#ffffff";
               stroke = "#ff5b3d";
             }
-            const r = clamp((isStartFinish ? 7 : 5) / viewScale, 2, 10);
+            const r = clamp((isStartFinish ? 7 : isSelected ? 6 : 5) / viewScale, 2, 10);
             ctx.fillStyle = fill;
             ctx.strokeStyle = stroke;
             ctx.lineWidth = (isSelected || isDragging || isStartFinish ? 2.5 : 1.5) / viewScale;
@@ -852,6 +900,18 @@
             ctx.fill();
             ctx.stroke();
           }
+        }
+
+        if (marquee) {
+          const rect = normalizeRect(marquee.start, marquee.current);
+          ctx.save();
+          ctx.fillStyle = "rgba(90, 160, 255, 0.18)";
+          ctx.strokeStyle = "rgba(140, 190, 255, 0.95)";
+          ctx.lineWidth = 1.5 / viewScale;
+          ctx.setLineDash([6 / viewScale, 4 / viewScale]);
+          ctx.fillRect(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top);
+          ctx.strokeRect(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top);
+          ctx.restore();
         }
 
         previewEl.textContent = JSON.stringify(draft, null, 2);
@@ -864,6 +924,61 @@
         viewPanX = centerX - before.x * viewScale;
         viewPanY = centerY - before.y * viewScale;
         draw();
+      }
+
+      function bootstrapConfig(slug, model, imageW, imageH) {
+        const points = Array.isArray(model.points) ? model.points : [];
+        let minX = Infinity;
+        let maxX = -Infinity;
+        let minZ = Infinity;
+        let maxZ = -Infinity;
+        for (const p of points) {
+          const x = Number(p.x);
+          const z = Number(p.z);
+          if (!Number.isFinite(x) || !Number.isFinite(z)) continue;
+          minX = Math.min(minX, x);
+          maxX = Math.max(maxX, x);
+          minZ = Math.min(minZ, z);
+          maxZ = Math.max(maxZ, z);
+        }
+
+        let scale = 1;
+        let tx = 0;
+        let tz = 0;
+        if (Number.isFinite(minX) && Number.isFinite(maxX) && points.length > 0) {
+          const spanX = Math.max(maxX - minX, 1);
+          const spanZ = Math.max(maxZ - minZ, 1);
+          const pad = 0.08;
+          const usableW = imageW * (1 - 2 * pad);
+          const usableH = imageH * (1 - 2 * pad);
+          scale = Math.min(usableW / spanX, usableH / spanZ);
+          const mappedW = spanX * scale;
+          const mappedH = spanZ * scale;
+          tx = (imageW - mappedW) / 2 - scale * minX;
+          tz = (imageH - mappedH) / 2 - scale * minZ;
+        }
+
+        return {
+          track_slug: slug,
+          track_name: model.track_name || slug,
+          image_file: `${slug}.png`,
+          image_width: imageW,
+          image_height: imageH,
+          track_length_m: Number(model.track_length_m || 5000),
+          map_ini: {
+            WIDTH: imageW,
+            HEIGHT: imageH,
+            MARGIN: 0,
+            SCALE_FACTOR: 1,
+            X_OFFSET: 0,
+            Z_OFFSET: 0,
+          },
+          f1_to_ac: { a: scale, b: 0, c: 0, d: scale, tx, tz },
+          mirror_x: false,
+          calibrated: false,
+          demo_lap_time_ms: 90000,
+          anchor_spacing_m: 3,
+        };
       }
 
       async function loadTrack() {
@@ -879,22 +994,34 @@
             fetch(`${API}/track-model/${slug}`),
             fetch(`${API}/track-image/${slug}`),
           ]);
-          if (!configRes.ok) throw new Error(`Config HTTP ${configRes.status}`);
           if (!modelRes.ok) throw new Error(`Track model HTTP ${modelRes.status}`);
           if (!imageRes.ok) throw new Error(`Track image HTTP ${imageRes.status}`);
 
-          config = await configRes.json();
           const model = await modelRes.json();
-          tracePoints = Array.isArray(model.points) ? model.points : [];
-          trackLengthM = Number(model.track_length_m || config.track_length_m || 5000);
-
           const blob = await imageRes.blob();
           mapImage = await createImageBitmap(blob);
+
+          const isNewConfig = configRes.status === 404;
+          if (configRes.ok) {
+            config = await configRes.json();
+          } else if (isNewConfig) {
+            config = bootstrapConfig(slug, model, mapImage.width, mapImage.height);
+          } else {
+            throw new Error(`Config HTTP ${configRes.status}`);
+          }
+
+          tracePoints = Array.isArray(model.points) ? model.points : [];
+          trackLengthM = Number(model.track_length_m || config.track_length_m || 5000);
+          config.image_width = Number(config.image_width || mapImage.width);
+          config.image_height = Number(config.image_height || mapImage.height);
+
           syncControlsFromConfig();
           fitViewToImage();
           resizeCanvas();
           setStatus(
-            `Loaded ${config.track_name || slug}. Align with sliders, then drag anchor points for fine tuning.`,
+            isNewConfig
+              ? `No saved config for ${config.track_name || slug} — started fresh from capture. Align, then Save to backend.`
+              : `Loaded ${config.track_name || slug}. Align with sliders, then drag anchor points for fine tuning.`,
             "ok"
           );
         } catch (error) {
@@ -986,6 +1113,8 @@
       });
       document.getElementById("rebuildAnchorsBtn").addEventListener("click", () => {
         rebuildAnchors(true);
+        clearSelectedAnchors();
+        updateStartFinishUi();
         draw();
       });
       document.getElementById("clearAnchorsBtn").addEventListener("click", () => {
@@ -994,6 +1123,15 @@
           anchor.py = anchor.base_py;
         }
         draw();
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && (selectedAnchorIndices.size > 0 || marquee)) {
+          marquee = null;
+          clearSelectedAnchors();
+          updateStartFinishUi();
+          draw();
+        }
       });
 
       document.getElementById("findAnchorBtn").addEventListener("click", () => {
@@ -1012,6 +1150,7 @@
           setStatus("No anchor found.", "err");
           return;
         }
+        setSelectedAnchors([selectedAnchorIndex], selectedAnchorIndex);
         const anchor = anchors[selectedAnchorIndex];
         const tp = getTracePointAtProgress(anchor.progress);
         const dist = tp ? Math.hypot(tp.x - f1x, tp.z - f1z) : 0;
@@ -1064,10 +1203,36 @@
         if (controls.enableAnchors.checked && e.button === 0) {
           const hit = findAnchorAtImagePos(imagePos.x, imagePos.y);
           if (hit >= 0) {
+            if (e.shiftKey || e.ctrlKey || e.metaKey) {
+              const next = new Set(selectedAnchorIndices);
+              if (next.has(hit)) next.delete(hit);
+              else next.add(hit);
+              setSelectedAnchors(next, hit);
+            } else if (!selectedAnchorIndices.has(hit)) {
+              setSelectedAnchors([hit], hit);
+            } else {
+              selectedAnchorIndex = hit;
+            }
             draggingAnchorIndex = hit;
-            selectedAnchorIndex = hit;
+            dragOrigin = { x: imagePos.x, y: imagePos.y };
+            dragStartPositions = [...selectedAnchorIndices].map((i) => ({
+              index: i,
+              px: anchors[i].px,
+              py: anchors[i].py,
+            }));
             updateStartFinishUi();
             viewport.classList.add("dragging-point");
+            viewport.setPointerCapture(e.pointerId);
+            draw();
+            return;
+          }
+
+          // Empty space: start marquee box-select (unless Shift = pan)
+          if (!e.shiftKey) {
+            marquee = {
+              start: { x: imagePos.x, y: imagePos.y },
+              current: { x: imagePos.x, y: imagePos.y },
+            };
             viewport.setPointerCapture(e.pointerId);
             draw();
             return;
@@ -1083,11 +1248,27 @@
       });
 
       viewport.addEventListener("pointermove", (e) => {
-        if (draggingAnchorIndex >= 0) {
+        if (draggingAnchorIndex >= 0 && dragOrigin && dragStartPositions) {
           const pos = canvasPosFromEvent(e);
           const imagePos = imagePosFromCanvas(pos.x, pos.y);
-          anchors[draggingAnchorIndex].px = clamp(imagePos.x, 0, imageW);
-          anchors[draggingAnchorIndex].py = clamp(imagePos.y, 0, imageH);
+          const dx = imagePos.x - dragOrigin.x;
+          const dy = imagePos.y - dragOrigin.y;
+          for (const start of dragStartPositions) {
+            const anchor = anchors[start.index];
+            if (!anchor) continue;
+            anchor.px = clamp(start.px + dx, 0, imageW);
+            anchor.py = clamp(start.py + dy, 0, imageH);
+          }
+          draw();
+          return;
+        }
+        if (marquee) {
+          const pos = canvasPosFromEvent(e);
+          const imagePos = imagePosFromCanvas(pos.x, pos.y);
+          marquee.current = { x: imagePos.x, y: imagePos.y };
+          const rect = normalizeRect(marquee.start, marquee.current);
+          setSelectedAnchors(anchorsInImageRect(rect));
+          updateStartFinishUi();
           draw();
           return;
         }
@@ -1099,7 +1280,23 @@
       });
 
       function endPointer(e) {
+        if (marquee) {
+          const rect = normalizeRect(marquee.start, marquee.current);
+          const width = rect.right - rect.left;
+          const height = rect.bottom - rect.top;
+          const minSize = 4 / viewScale;
+          if (width < minSize && height < minSize) {
+            clearSelectedAnchors();
+          } else {
+            setSelectedAnchors(anchorsInImageRect(rect));
+          }
+          marquee = null;
+          updateStartFinishUi();
+          draw();
+        }
         draggingAnchorIndex = -1;
+        dragOrigin = null;
+        dragStartPositions = null;
         panning = false;
         panStart = null;
         viewport.classList.remove("panning", "dragging-point");

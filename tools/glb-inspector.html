@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>GLB Part Mapper</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0a0b0d; color: #e8eaed; font-family: 'JetBrains Mono', 'Consolas', monospace; font-size: 13px; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+
+    header { padding: 10px 16px; background: #111316; border-bottom: 1px solid #23272d; display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
+    header h1 { font-size: 14px; letter-spacing: 2px; color: #ff1e2d; font-family: 'Chakra Petch', sans-serif; white-space: nowrap; }
+    #status { font-size: 11px; color: #565b61; letter-spacing: 1px; }
+    #status.ok { color: #18d35a; }
+    #status.err { color: #ff1e2d; }
+    .hdr-btn { padding: 5px 12px; background: #18d35a; color: #0a0b0d; border: none; cursor: pointer; font-family: 'Chakra Petch', sans-serif; font-weight: 700; letter-spacing: 1px; font-size: 11px; }
+    .hdr-btn:disabled { opacity: 0.35; cursor: default; }
+
+    #dropzone { border: 2px dashed #2a2f36; border-radius: 8px; padding: 40px; text-align: center; color: #565b61; cursor: pointer; transition: border-color 0.2s, color 0.2s; margin: 24px; flex-shrink: 0; }
+    #dropzone.drag { border-color: #18d35a; color: #18d35a; }
+    #dropzone input { display: none; }
+    #dropzone p { margin-top: 8px; font-size: 11px; }
+
+    .layout { display: grid; grid-template-columns: 260px 1fr 300px; flex: 1; min-height: 0; }
+    #objectList { overflow-y: auto; border-right: 1px solid #1c2026; }
+    .obj-row { padding: 6px 12px; cursor: pointer; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #13161a; font-size: 12px; user-select: none; }
+    .obj-row:hover { background: #151719; }
+    .obj-row.active { background: rgba(46,155,255,0.15); color: #2e9bff; }
+    .obj-badge { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; background: #2a2f36; }
+    .obj-row.assigned .obj-badge { }
+    .obj-part-tag { font-size: 10px; color: #565b61; margin-left: auto; }
+    .obj-row.assigned .obj-part-tag { color: #18d35a; }
+
+    #canvas-wrap { position: relative; background: #0d0e10; }
+    canvas { display: block; width: 100%; height: 100%; }
+    #nav { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; }
+    .nav-btn { padding: 7px 18px; background: #111316; border: 1px solid #2a2f36; color: #9aa0a7; cursor: pointer; font-size: 12px; letter-spacing: 1px; }
+    .nav-btn:hover { border-color: #2e9bff; color: #2e9bff; }
+    #objName { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); font-size: 12px; letter-spacing: 2px; color: #ffd23f; background: rgba(8,9,10,0.75); padding: 4px 12px; border: 1px solid #2a2f36; pointer-events: none; }
+
+    #assignPanel { border-left: 1px solid #1c2026; display: flex; flex-direction: column; }
+    .assign-header { padding: 10px 14px; border-bottom: 1px solid #1c2026; font-size: 10px; letter-spacing: 3px; color: #6b7077; }
+    .assign-grid { padding: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; flex-shrink: 0; }
+    .assign-btn { padding: 10px 6px; border: 1px solid #23272d; background: #111316; color: #9aa0a7; cursor: pointer; font-size: 11px; letter-spacing: 1px; font-family: 'Chakra Petch', sans-serif; font-weight: 600; text-align: center; transition: border-color 0.15s; }
+    .assign-btn:hover { border-color: #2e9bff; color: #2e9bff; }
+    .assign-btn.has-meshes { border-color: #18d35a; color: #18d35a; background: rgba(24,211,90,0.06); }
+    .assign-btn .count { font-size: 9px; display: block; color: #565b61; margin-top: 2px; }
+
+    #partSummary { padding: 10px 14px; flex: 1; overflow-y: auto; border-top: 1px solid #1c2026; font-size: 11px; }
+    .part-line { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px solid #13161a; }
+    .part-line .names { color: #9aa0a7; font-size: 10px; }
+
+    #exportWrap { padding: 12px 14px; border-top: 1px solid #1c2026; flex-shrink: 0; }
+    #exportOutput { background: #0a0b0d; border: 1px solid #23272d; padding: 8px 10px; font-size: 10px; color: #18d35a; white-space: pre-wrap; max-height: 120px; overflow-y: auto; margin-top: 8px; user-select: all; }
+    .export-btn { width: 100%; padding: 8px; background: #ff1e2d; color: #0a0b0d; border: none; cursor: pointer; font-family: 'Chakra Petch', sans-serif; font-weight: 700; letter-spacing: 1px; font-size: 12px; }
+    .clear-btn { width: 100%; padding: 5px; background: transparent; color: #565b61; border: 1px solid #2a2f36; cursor: pointer; font-size: 11px; margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>GLB PART MAPPER</h1>
+    <span id="status">Drop f1_2026.glb — or it auto-loads from pitwall/</span>
+    <button class="hdr-btn" id="copyBtn" disabled>COPY CODE</button>
+    <button class="hdr-btn" style="background:#2e9bff" id="clearAllBtn" disabled>CLEAR ALL</button>
+  </header>
+
+  <div id="dropzone" id="dz">
+    <strong>Drop f1_2026.glb here</strong> — or click to browse
+    <p>Also auto-loads from <code>http://localhost:5173/pitwall/f1_2026.glb</code></p>
+    <input type="file" id="fileInput" accept=".glb,.gltf" />
+  </div>
+
+  <div class="layout" id="mainLayout" style="display:none">
+    <div id="objectList"></div>
+    <div id="canvas-wrap">
+      <canvas id="canvas"></canvas>
+      <div id="objName">—</div>
+      <button id="isolateBtn" title="Isolate selection (H)" style="
+        position:absolute;top:10px;right:10px;
+        padding:6px 14px;background:#111316;border:1px solid #2a2f36;
+        color:#9aa0a7;font-size:11px;letter-spacing:2px;cursor:pointer;
+        font-family:'Chakra Petch',sans-serif;font-weight:600;
+        transition:border-color 0.15s,color 0.15s;
+      ">ISOLATE [H]</button>
+      <div id="nav">
+        <button class="nav-btn" id="prevBtn">◀ PREV</button>
+        <span style="padding:7px 14px;background:#111316;border:1px solid #2a2f36;font-size:12px;" id="navCounter">0 / 0</span>
+        <button class="nav-btn" id="nextBtn">NEXT ▶</button>
+      </div>
+    </div>
+    <div id="assignPanel">
+      <div class="assign-header">ASSIGN SELECTED MESH TO PART</div>
+      <div style="padding:6px 12px;background:#0d0e10;border-bottom:1px solid #1c2026;font-size:10px;color:#3f4348;line-height:1.7;letter-spacing:0.5px;">
+        <span style="color:#565b61;">NAV:</span> ← → arrows &nbsp;|&nbsp;
+        <span style="color:#565b61;">ISOLATE:</span> H &nbsp;|&nbsp;
+        <span style="color:#565b61;">REMOVE:</span> Del<br>
+        <span style="color:#565b61;">ASSIGN:</span> press key shown on button →
+      </div>
+      <div class="assign-grid" id="assignGrid">
+        <!-- filled by JS -->
+      </div>
+      <div id="partSummary"></div>
+      <div id="exportWrap">
+        <button class="export-btn" id="exportBtn">GENERATE MAPPING CODE</button>
+        <button class="clear-btn" id="clearSelBtn">Remove from part</button>
+        <pre id="exportOutput" style="display:none"></pre>
+      </div>
+    </div>
+  </div>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/"
+    }
+  }
+  </script>
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // ── Part definitions ──────────────────────────────────────────────────────
+    const PARTS = [
+      { key: 'frontWing',  label: 'FRONT WING',  color: '#ff4422', hotkey: '1' },
+      { key: 'rearWing',   label: 'REAR WING',   color: '#ff8800', hotkey: '2' },
+      { key: 'floor',      label: 'FLOOR',       color: '#ffcc00', hotkey: '3' },
+      { key: 'tyreFL',     label: 'TYRE FL',     color: '#00ccff', hotkey: '4' },
+      { key: 'tyreFR',     label: 'TYRE FR',     color: '#0088ff', hotkey: '5' },
+      { key: 'tyreRL',     label: 'TYRE RL',     color: '#00ffaa', hotkey: '6' },
+      { key: 'tyreRR',     label: 'TYRE RR',     color: '#00dd77', hotkey: '7' },
+      { key: 'brakeFL',    label: 'BRAKE FL',    color: '#ff3366', hotkey: 'q' },
+      { key: 'brakeFR',    label: 'BRAKE FR',    color: '#ff1144', hotkey: 'w' },
+      { key: 'brakeRL',    label: 'BRAKE RL',    color: '#dd2255', hotkey: 'e' },
+      { key: 'brakeRR',    label: 'BRAKE RR',    color: '#cc1133', hotkey: 'r' },
+      { key: 'suspension', label: 'SUSPENSION',  color: '#cc88ff', hotkey: 's' },
+      { key: 'body',       label: 'BODY',        color: '#aaaaaa', hotkey: 'b' },
+      { key: 'engine',     label: 'ENGINE',      color: '#ff2266', hotkey: 'n' },
+      { key: 'gearbox',    label: 'GEARBOX',     color: '#884400', hotkey: 'g' },
+    ];
+    // Build hotkey → part lookup
+    const hotkeyMap = Object.fromEntries(PARTS.map(p => [p.hotkey, p.key]));
+
+    // meshName → partKey
+    const assignment = {};
+    let allMeshes = [];
+    let currentIdx = 0;
+    let scene, renderer, camera, controls;
+
+    const statusEl    = document.getElementById('status');
+    const mainLayout  = document.getElementById('mainLayout');
+    const dropzone    = document.getElementById('dropzone');
+    const objectList  = document.getElementById('objectList');
+    const assignGrid  = document.getElementById('assignGrid');
+    const partSummary = document.getElementById('partSummary');
+    const exportOutput = document.getElementById('exportOutput');
+    const objNameEl   = document.getElementById('objName');
+    const navCounter  = document.getElementById('navCounter');
+    const canvas      = document.getElementById('canvas');
+
+    // ── Three.js setup ────────────────────────────────────────────────────────
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setClearColor(0x0d0e10);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+    scene = new THREE.Scene();
+    scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+    const key = new THREE.DirectionalLight(0xffffff, 2);
+    key.position.set(5, 10, 6);
+    scene.add(key);
+    const fill = new THREE.DirectionalLight(0x8899ff, 0.5);
+    fill.position.set(-5, 2, -4);
+    scene.add(fill);
+
+    camera = new THREE.PerspectiveCamera(40, 1, 0.01, 500);
+    camera.position.set(3, 1.5, 3);
+
+    controls = new OrbitControls(camera, canvas);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+
+    new ResizeObserver(() => {
+      const w = canvas.parentElement.clientWidth;
+      const h = canvas.parentElement.clientHeight;
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    }).observe(canvas.parentElement);
+
+    (function loop() { requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); })();
+
+    // ── Assign grid buttons ───────────────────────────────────────────────────
+    for (const part of PARTS) {
+      const btn = document.createElement('button');
+      btn.className = 'assign-btn';
+      btn.dataset.part = part.key;
+      btn.innerHTML = `<span style="float:right;background:#1c2026;border:1px solid #2a2f36;padding:1px 5px;border-radius:3px;font-size:9px;letter-spacing:0;margin-left:4px">${part.hotkey.toUpperCase()}</span>${part.label}<span class="count" id="cnt-${part.key}">0 meshes</span>`;
+      btn.style.borderColor = '#23272d';
+      btn.addEventListener('click', () => assignCurrent(part.key));
+      assignGrid.appendChild(btn);
+    }
+
+    function assignCurrent(partKey) {
+      const mesh = allMeshes[currentIdx];
+      if (!mesh) return;
+      // Remove previous assignment for this mesh
+      delete assignment[mesh.name];
+      assignment[mesh.name] = partKey;
+      rebuildUI();
+      // Auto-advance to next unassigned
+      for (let i = currentIdx + 1; i < allMeshes.length; i++) {
+        if (!assignment[allMeshes[i].name]) { selectMesh(i); return; }
+      }
+      selectMesh(Math.min(currentIdx + 1, allMeshes.length - 1));
+    }
+
+    document.getElementById('clearSelBtn').addEventListener('click', () => {
+      const mesh = allMeshes[currentIdx];
+      if (mesh) { delete assignment[mesh.name]; rebuildUI(); highlightCurrent(); }
+    });
+
+    // ── Object list ───────────────────────────────────────────────────────────
+    function buildObjectList() {
+      objectList.innerHTML = '';
+      allMeshes.forEach((mesh, i) => {
+        const row = document.createElement('div');
+        row.className = 'obj-row' + (assignment[mesh.name] ? ' assigned' : '');
+        row.id = `row-${i}`;
+        const partKey = assignment[mesh.name];
+        const part = PARTS.find(p => p.key === partKey);
+        const badge = document.createElement('div');
+        badge.className = 'obj-badge';
+        if (part) badge.style.background = part.color;
+        const label = document.createElement('span');
+        label.textContent = mesh.name;
+        const tag = document.createElement('span');
+        tag.className = 'obj-part-tag';
+        tag.textContent = part ? part.label : '';
+        row.appendChild(badge);
+        row.appendChild(label);
+        row.appendChild(tag);
+        row.addEventListener('click', () => selectMesh(i));
+        objectList.appendChild(row);
+      });
+    }
+
+    function rebuildUI() {
+      buildObjectList();
+      // Update assign button counts
+      for (const part of PARTS) {
+        const count = Object.values(assignment).filter(v => v === part.key).length;
+        const cnt = document.getElementById(`cnt-${part.key}`);
+        if (cnt) cnt.textContent = count + ' mesh' + (count !== 1 ? 'es' : '');
+        const btn = assignGrid.querySelector(`[data-part="${part.key}"]`);
+        if (btn) btn.classList.toggle('has-meshes', count > 0);
+      }
+      // Summary
+      partSummary.innerHTML = '';
+      for (const part of PARTS) {
+        const names = Object.entries(assignment).filter(([, v]) => v === part.key).map(([k]) => k);
+        if (!names.length) continue;
+        const line = document.createElement('div');
+        line.className = 'part-line';
+        line.innerHTML = `<span style="color:#e8eaed;font-weight:700">${part.label}</span><span class="names">${names.join(', ')}</span>`;
+        partSummary.appendChild(line);
+      }
+      // Re-colour active row
+      document.querySelectorAll('.obj-row').forEach((r, i) => r.classList.toggle('active', i === currentIdx));
+    }
+
+    // ── Mesh selection & highlighting ─────────────────────────────────────────
+    const origMaterials = new Map();
+
+    // ── Isolate mode ──────────────────────────────────────────────────────────
+    let isolateActive = false;
+    const GHOST_MAT = new THREE.MeshBasicMaterial({
+      color: 0x1a1d22, transparent: true, opacity: 0.07, depthWrite: false,
+    });
+
+    const isolateBtn = document.getElementById('isolateBtn');
+
+    function setIsolate(on) {
+      isolateActive = on;
+      isolateBtn.style.borderColor = on ? '#2e9bff' : '#2a2f36';
+      isolateBtn.style.color       = on ? '#2e9bff' : '#9aa0a7';
+      isolateBtn.style.background  = on ? 'rgba(46,155,255,0.12)' : '#111316';
+      isolateBtn.textContent       = on ? '✕ ISOLATE [H]' : 'ISOLATE [H]';
+      applyIsolate();
+    }
+
+    function applyIsolate() {
+      const selected = allMeshes[currentIdx];
+      for (const mesh of allMeshes) {
+        if (mesh === selected) continue;          // leave selected mesh alone
+        const orig = origMaterials.get(mesh);
+        if (isolateActive) {
+          // Only ghost if not already highlighted
+          if (mesh.material !== GHOST_MAT) mesh.material = GHOST_MAT;
+        } else {
+          // Restore original material
+          if (orig) mesh.material = orig;
+        }
+      }
+    }
+
+    isolateBtn.addEventListener('click', () => setIsolate(!isolateActive));
+
+    function selectMesh(idx) {
+      currentIdx = idx;
+      highlightCurrent();
+      rebuildUI();
+      navCounter.textContent = `${idx + 1} / ${allMeshes.length}`;
+      const mesh = allMeshes[idx];
+      objNameEl.textContent = mesh ? mesh.name : '—';
+      const row = document.getElementById(`row-${idx}`);
+      if (row) row.scrollIntoView({ block: 'nearest' });
+    }
+
+    function highlightCurrent() {
+      // Restore all non-selected meshes (respects isolate mode)
+      for (const mesh of allMeshes) {
+        if (mesh === allMeshes[currentIdx]) continue;
+        if (isolateActive) {
+          mesh.material = GHOST_MAT;
+        } else {
+          const orig = origMaterials.get(mesh);
+          if (orig) mesh.material = orig;
+        }
+      }
+      const mesh = allMeshes[currentIdx];
+      if (!mesh) return;
+
+      const partKey = assignment[mesh.name];
+      const part = PARTS.find(p => p.key === partKey);
+      const col = part ? part.color : '#2e9bff';
+
+      const hl = new THREE.MeshBasicMaterial({ color: new THREE.Color(col), wireframe: false });
+      mesh.material = hl;
+    }
+
+    // ── Navigation ────────────────────────────────────────────────────────────
+    document.getElementById('prevBtn').addEventListener('click', () => selectMesh(Math.max(0, currentIdx - 1)));
+    document.getElementById('nextBtn').addEventListener('click', () => selectMesh(Math.min(allMeshes.length - 1, currentIdx + 1)));
+    document.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT') return;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') selectMesh(Math.min(allMeshes.length - 1, currentIdx + 1));
+      if (e.key === 'ArrowLeft'  || e.key === 'ArrowUp')   selectMesh(Math.max(0, currentIdx - 1));
+      if (e.key === 'h' || e.key === 'H') setIsolate(!isolateActive);
+      // Delete / Backspace — remove assignment from current mesh
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        const mesh = allMeshes[currentIdx];
+        if (mesh) { delete assignment[mesh.name]; rebuildUI(); highlightCurrent(); }
+        return;
+      }
+      // Part hotkeys — assign current mesh without clicking
+      const partKey = hotkeyMap[e.key.toLowerCase()];
+      if (partKey) assignCurrent(partKey);
+    });
+
+    // ── Export ────────────────────────────────────────────────────────────────
+    document.getElementById('exportBtn').addEventListener('click', () => {
+      const map = {};
+      for (const part of PARTS) {
+        const names = Object.entries(assignment).filter(([, v]) => v === part.key).map(([k]) => k);
+        if (names.length) map[part.key] = names;
+      }
+      const code = `// Paste this into chassis3d.js → MESH_EXACT\nconst MESH_EXACT = ${JSON.stringify(map, null, 2)};`;
+      exportOutput.textContent = code;
+      exportOutput.style.display = '';
+      navigator.clipboard.writeText(code).catch(() => {});
+      document.getElementById('copyBtn').disabled = false;
+    });
+    document.getElementById('copyBtn').addEventListener('click', () => {
+      navigator.clipboard.writeText(exportOutput.textContent);
+      document.getElementById('copyBtn').textContent = 'COPIED!';
+      setTimeout(() => document.getElementById('copyBtn').textContent = 'COPY CODE', 1500);
+    });
+    document.getElementById('clearAllBtn').addEventListener('click', () => {
+      if (!confirm('Clear all assignments?')) return;
+      Object.keys(assignment).forEach(k => delete assignment[k]);
+      rebuildUI(); highlightCurrent();
+    });
+
+    // ── Load GLB ──────────────────────────────────────────────────────────────
+    function loadGLB(url, name) {
+      statusEl.textContent = `Loading ${name}…`;
+      statusEl.className = '';
+      allMeshes = [];
+      assignment;
+
+      new GLTFLoader().load(url, (gltf) => {
+        scene.children = scene.children.filter(c => c.isLight);
+        scene.add(gltf.scene);
+
+        // Reset isolate state on new load
+        isolateActive = false;
+        setIsolate(false);
+        origMaterials.clear();
+
+        gltf.scene.traverse((obj) => {
+          if (!obj.isMesh) return;
+          // Clone material per mesh so highlight/ghost doesn't bleed across instances
+          obj.material = Array.isArray(obj.material)
+            ? obj.material.map(m => m.clone())
+            : obj.material.clone();
+          origMaterials.set(obj, obj.material);  // store BEFORE any modification
+          allMeshes.push(obj);
+        });
+        allMeshes.sort((a, b) => {
+          const na = parseInt(a.name.replace(/\D/g, '')) || 0;
+          const nb = parseInt(b.name.replace(/\D/g, '')) || 0;
+          return na - nb;
+        });
+
+        // Fit camera
+        const box = new THREE.Box3().setFromObject(gltf.scene);
+        const center = box.getCenter(new THREE.Vector3());
+        const size = box.getSize(new THREE.Vector3());
+        const maxDim = Math.max(size.x, size.y, size.z);
+        const fov = camera.fov * (Math.PI / 180);
+        const dist = (maxDim / (2 * Math.tan(fov / 2))) * 1.7;
+        camera.position.set(center.x + dist * 0.4, center.y + dist * 0.35, center.z + dist * 0.9);
+        controls.target.copy(center);
+        camera.near = dist / 200; camera.far = dist * 100;
+        camera.updateProjectionMatrix(); controls.update();
+
+        statusEl.textContent = `${name} — ${allMeshes.length} meshes. Click each mesh and assign it.`;
+        statusEl.className = 'ok';
+        dropzone.style.display = 'none';
+        mainLayout.style.display = 'grid';
+        document.getElementById('clearAllBtn').disabled = false;
+
+        buildObjectList();
+        selectMesh(0);
+      }, undefined, (err) => {
+        statusEl.textContent = `Error: ${err.message}`;
+        statusEl.className = 'err';
+      });
+    }
+
+    // Drop / file input
+    const dz = document.getElementById('dropzone');
+    dz.addEventListener('click', () => document.getElementById('fileInput').click());
+    document.getElementById('fileInput').addEventListener('change', e => {
+      const f = e.target.files[0];
+      if (f) loadGLB(URL.createObjectURL(f), f.name);
+    });
+    dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+    dz.addEventListener('drop', e => {
+      e.preventDefault(); dz.classList.remove('drag');
+      const f = e.dataTransfer.files[0];
+      if (f) loadGLB(URL.createObjectURL(f), f.name);
+    });
+
+    // Auto-load from pitwall folder
+    fetch('../pitwall/f1_2026.glb', { method: 'HEAD' })
+      .then(r => { if (r.ok) loadGLB('../pitwall/f1_2026.glb', 'f1_2026.glb'); })
+      .catch(() => {});
+  </script>
+</body>
+</html>

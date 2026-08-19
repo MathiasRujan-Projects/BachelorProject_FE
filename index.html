@@ -38,10 +38,80 @@
         flex-direction: column;
         gap: 16px;
       }
+      .left-rail .fbt-panel {
+        padding-top: 18px;
+      }
+      .left-rail .fbt-panel .label {
+        margin-bottom: 4px;
+      }
+      .left-rail .fbt-car-wrap {
+        overflow: hidden;
+      }
+      .left-rail .fbt-car-wrap .car {
+        min-height: 0;
+        padding: 0 6px;
+        transform: scale(0.5);
+        transform-origin: top center;
+        margin-bottom: -270px;
+      }
       @media (max-width: 900px) {
         .app-layout {
           grid-template-columns: 1fr;
           max-width: min(760px, 100%);
+        }
+      }
+      /* Vertical / portrait monitors: car under timing tower, map under fuel & ERS */
+      @media (orientation: portrait), (max-aspect-ratio: 5/6) {
+        body {
+          padding: 16px 12px 32px;
+        }
+        .page-wrap {
+          width: min(100%, 98vw);
+          max-width: none;
+        }
+        .app-layout {
+          grid-template-columns: minmax(200px, 30vw) minmax(0, 1fr);
+          max-width: none;
+          gap: 14px;
+        }
+        .timing-tower__list {
+          max-height: 30vh;
+        }
+        .left-rail .fbt-panel {
+          padding: 14px 10px 10px;
+        }
+        .left-rail .fbt-car-wrap {
+          overflow: hidden;
+          margin: 0 -6px;
+        }
+        .left-rail .fbt-car-wrap .car {
+          min-height: 0;
+          padding: 0 4px;
+          transform: scale(0.46);
+          transform-origin: top center;
+          margin-bottom: -290px;
+        }
+        .left-rail .fbt-car-wrap .left-container,
+        .left-rail .fbt-car-wrap .right-container {
+          min-width: 72px;
+          margin-top: 40px;
+        }
+        .left-rail .fbt-car-wrap .front-tyre p,
+        .left-rail .fbt-car-wrap .rear-tyre p {
+          font-size: 15px;
+        }
+        .left-rail .fbt-compound-badge img {
+          width: 28px;
+          height: 28px;
+        }
+        .track-map-panel .track-map-wrap--image {
+          --track-map-max-h: min(52vh, 640px);
+        }
+      }
+      @media (max-width: 900px) {
+        .left-rail .fbt-car-wrap .car {
+          transform: scale(0.72);
+          margin-bottom: -150px;
         }
       }
       .card {
@@ -76,6 +146,21 @@
       .actions-vertical .btn {
         width: 100%;
         text-align: center;
+      }
+      .actions-vertical label {
+        display: block;
+        font-size: 0.78rem;
+        color: var(--muted);
+        margin: 0;
+      }
+      .actions-vertical select {
+        width: 100%;
+        background: #0d1420;
+        border: 1px solid #2d3a55;
+        color: #f4f7ff;
+        border-radius: 8px;
+        padding: 8px 10px;
+        font-size: 0.85rem;
       }
       .btn--accent {
         border-color: #5a2a2a;
@@ -743,7 +828,9 @@
       <header class="top-nav">
         <strong>F1 2025 Telemetry</strong>
         <nav>
-          <a href="#" class="active" aria-current="page">Live</a>
+          <a href="#" class="active" aria-current="page">Classic live</a>
+          <a href="/pitwall/">Pit wall</a>
+          <a href="/simulated_final/">Simulated Final</a>
           <a href="/analytics/">Analytics</a>
           <a href="tools/map-testing.html">Map testing</a>
           <a href="tools/map-calibrator.html">Calibrator</a>
@@ -761,65 +848,7 @@
             <li class="timing-tower__empty">Waiting for session data…</li>
           </ol>
         </aside>
-        <aside class="card card--side" aria-label="Database tools">
-          <h2 class="side-title">Database</h2>
-          <p class="side-hint">Inserisce una riga di prova per ogni tabella, oppure rimuove solo i dati di quel test.</p>
-          <div class="actions-vertical">
-            <button type="button" id="dbTestBtn" class="btn btn--accent">Test DB connection</button>
-            <button type="button" id="dbDeleteBtn" class="btn">Delete test data</button>
-            <button type="button" id="mockDataBtn" class="btn">Preview mock telemetry</button>
-          </div>
-          <p id="dbToolStatus" class="db-tool-status" role="status"></p>
-        </aside>
-      </div>
-      <main class="card card--main">
-      <h1>F1 2025 Live Telemetry</h1>
-      <section class="grid">
-        <article class="stat" style="grid-column: 1 / -1">
-          <span class="label">Speed</span>
-          <div class="speed"><span id="speed">0</span><small>km/h</small></div>
-        </article>
-        <article class="stat">
-          <span class="label">Throttle</span>
-          <div class="bar"><div id="throttleFill" class="fill"></div></div>
-          <div id="throttleText">0%</div>
-        </article>
-        <article class="stat">
-          <span class="label">Brake</span>
-          <div class="bar"><div id="brakeFill" class="fill"></div></div>
-          <div id="brakeText">0%</div>
-        </article>
-        <article class="stat" style="grid-column: 1 / -1">
-          <span class="label">Gear</span>
-          <div id="gear" class="gear">N</div>
-        </article>
-        <article class="stat">
-          <span class="label">Lap Time</span>
-          <div class="kv"><span class="muted">Current</span><strong id="lapCurrent">00:00.000</strong></div>
-          <div class="kv"><span class="muted">Last</span><strong id="lapLast">00:00.000</strong></div>
-        </article>
-        <article class="stat">
-          <span class="label">Sectors</span>
-          <div class="kv"><span class="muted">Sector 1</span><strong id="sector1">00:00.000</strong></div>
-          <div class="kv"><span class="muted">Sector 2</span><strong id="sector2">00:00.000</strong></div>
-          <div class="kv"><span class="muted">Sector 3</span><strong id="sector3">00:00.000</strong></div>
-        </article>
-        <article class="stat">
-          <span class="label">Fuel</span>
-          <div class="kv"><span class="muted">In tank</span><strong id="fuelInTank">0.00 L</strong></div>
-          <div class="kv"><span class="muted">Capacity</span><strong id="fuelCapacity">0.00 L</strong></div>
-          <div class="kv"><span class="muted">Laps left</span><strong id="fuelLaps">0.00</strong></div>
-        </article>
-        <article class="stat">
-          <span class="label">Hybrid / ERS</span>
-          <div class="bar"><div id="batteryFill" class="fill"></div></div>
-          <div id="batteryText">0%</div>
-          <div class="kv"><span class="muted">Deploy mode</span><strong id="ersDeployMode">—</strong></div>
-          <div class="kv"><span class="muted">Overtake</span><strong id="overtakeStatus">—</strong></div>
-          <div class="kv"><span class="muted">Active aero</span><strong id="activeAeroStatus">—</strong></div>
-          <div class="kv"><span class="muted">Harvest limit / lap</span><strong id="ersHarvestLimit">—</strong></div>
-        </article>
-        <article class="stat fbt-panel" style="grid-column: 1 / -1">
+        <aside class="card card--side fbt-panel" aria-label="Tyres and car damage">
           <span class="label fbt-tyres-heading">
             Tyres
             <span class="fbt-compound-badge">
@@ -941,8 +970,72 @@
               </div>
             </div>
           </div>
+        </aside>
+        <aside class="card card--side" aria-label="Database tools">
+          <h2 class="side-title">Database</h2>
+          <p class="side-hint">Inserisce una riga di prova per ogni tabella, oppure rimuove solo i dati di quel test.</p>
+          <div class="actions-vertical">
+            <button type="button" id="dbTestBtn" class="btn btn--accent">Test DB connection</button>
+            <button type="button" id="dbDeleteBtn" class="btn">Delete test data</button>
+            <label for="mockTrackSelect">Mock track</label>
+            <select id="mockTrackSelect" aria-label="Mock track for simulation">
+              <option value="">Loading tracks…</option>
+            </select>
+            <button type="button" id="mockDataBtn" class="btn">Preview mock telemetry</button>
+          </div>
+          <p id="dbToolStatus" class="db-tool-status" role="status"></p>
+        </aside>
+      </div>
+      <main class="card card--main">
+      <h1>F1 2025 Live Telemetry</h1>
+      <section class="grid main-grid">
+        <article class="stat" style="grid-column: 1 / -1">
+          <span class="label">Speed</span>
+          <div class="speed"><span id="speed">0</span><small>km/h</small></div>
+        </article>
+        <article class="stat">
+          <span class="label">Throttle</span>
+          <div class="bar"><div id="throttleFill" class="fill"></div></div>
+          <div id="throttleText">0%</div>
+        </article>
+        <article class="stat">
+          <span class="label">Brake</span>
+          <div class="bar"><div id="brakeFill" class="fill"></div></div>
+          <div id="brakeText">0%</div>
         </article>
         <article class="stat" style="grid-column: 1 / -1">
+          <span class="label">Gear</span>
+          <div id="gear" class="gear">N</div>
+        </article>
+        <article class="stat">
+          <span class="label">Lap Time</span>
+          <div class="kv"><span class="muted">Current</span><strong id="lapCurrent">00:00.000</strong></div>
+          <div class="kv"><span class="muted">Last</span><strong id="lapLast">00:00.000</strong></div>
+        </article>
+        <article class="stat">
+          <span class="label">Sectors</span>
+          <div class="kv"><span class="muted">Sector 1</span><strong id="sector1">00:00.000</strong></div>
+          <div class="kv"><span class="muted">Sector 2</span><strong id="sector2">00:00.000</strong></div>
+          <div class="kv"><span class="muted">Sector 3</span><strong id="sector3">00:00.000</strong></div>
+        </article>
+        <article class="stat">
+          <span class="label">Fuel</span>
+          <div class="kv"><span class="muted">In tank</span><strong id="fuelInTank">0.00 L</strong></div>
+          <div class="kv"><span class="muted">Capacity</span><strong id="fuelCapacity">0.00 L</strong></div>
+          <div class="kv"><span class="muted">Laps left</span><strong id="fuelLaps">0.00</strong></div>
+        </article>
+        <article class="stat">
+          <span class="label">Hybrid / ERS</span>
+          <div class="bar"><div id="batteryFill" class="fill"></div></div>
+          <div id="batteryText">0%</div>
+          <div class="kv"><span class="muted">Deploy mode</span><strong id="ersDeployMode">—</strong></div>
+          <div class="kv"><span class="muted">Boost mode</span><strong id="overtakeStatus">—</strong></div>
+          <div class="kv"><span class="muted">ICE power</span><strong id="enginePowerIce">—</strong></div>
+          <div class="kv"><span class="muted">MGU-K power</span><strong id="enginePowerMguk">—</strong></div>
+          <div class="kv"><span class="muted">Active aero</span><strong id="activeAeroStatus">—</strong></div>
+          <div class="kv"><span class="muted">Harvest limit / lap</span><strong id="ersHarvestLimit">—</strong></div>
+        </article>
+        <article class="stat track-map-panel" style="grid-column: 1 / -1">
           <span class="label">Track Map (live position)</span>
           <div class="track-map-wrap" id="trackMapWrap">
             <canvas id="trackMap" width="900" height="260"></canvas>
@@ -994,6 +1087,8 @@
       const batteryTextEl = document.getElementById("batteryText");
       const ersDeployModeEl = document.getElementById("ersDeployMode");
       const overtakeStatusEl = document.getElementById("overtakeStatus");
+      const enginePowerIceEl = document.getElementById("enginePowerIce");
+      const enginePowerMgukEl = document.getElementById("enginePowerMguk");
       const activeAeroStatusEl = document.getElementById("activeAeroStatus");
       const ersHarvestLimitEl = document.getElementById("ersHarvestLimit");
       const TYRE_RL = 0;
@@ -1049,13 +1144,18 @@
       const dbTestBtn = document.getElementById("dbTestBtn");
       const dbDeleteBtn = document.getElementById("dbDeleteBtn");
       const mockDataBtn = document.getElementById("mockDataBtn");
+      const mockTrackSelect = document.getElementById("mockTrackSelect");
       const timingTowerList = document.getElementById("timingTowerList");
       const towerSessionMode = document.getElementById("towerSessionMode");
       const towerLapInfo = document.getElementById("towerLapInfo");
       let mockPreviewActive = false;
       let mockAnimRafId = 0;
       let mockAnimStartMs = null;
-      const MOCK_LAP_TIME_MS = 82478;
+      let mockTrackCatalog = [];
+      let mockLapTimeMs = 82478;
+      let mockTrackLengthM = 5276;
+      let mockTrackName = "Melbourne";
+      let mockTrackSlug = "melbourne";
       const SESSION_TYPE_LABELS = {
         1: "P1",
         2: "P2",
@@ -1599,6 +1699,7 @@
         }
 
         const teamColorByIdx = buildTeamColorByCarIndex(participants);
+        const dotRadii = getMapDotRadii(config);
 
         if (Array.isArray(carsProgress) && carsProgress.length > 0 && Number(trackLength) > 1000) {
           for (const car of carsProgress) {
@@ -1619,7 +1720,8 @@
               dot.x,
               dot.y,
               isPlayer,
-              teamColorForCarIndex(teamColorByIdx, carIndex)
+              teamColorForCarIndex(teamColorByIdx, carIndex),
+              dotRadii
             );
           }
         } else if (Array.isArray(cars) && cars.length > 0) {
@@ -1638,7 +1740,8 @@
               dot.x,
               dot.y,
               isPlayer,
-              teamColorForCarIndex(teamColorByIdx, carIndex)
+              teamColorForCarIndex(teamColorByIdx, carIndex),
+              dotRadii
             );
           }
         }
@@ -2114,12 +2217,30 @@
         return teamColorByIdx.get(Number(carIndex)) || "#6b7280";
       }
 
-      function drawMapCarDot(ctx, x, y, isPlayer, teamColor) {
-        const radius = isPlayer ? MAP_DOT_RADIUS_PLAYER : MAP_DOT_RADIUS_OTHER;
+      function getMapDotRadii(config) {
+        const dots = config?.map_dots || {};
+        const player = Number(dots.player_radius);
+        const other = Number(dots.other_radius);
+        if (Number.isFinite(player) && Number.isFinite(other)) {
+          return { player, other };
+        }
+        // Fallback: scale Melbourne-tuned defaults by image width.
+        const refW = 1008;
+        const imgW = Number(config?.image_width) || refW;
+        const scale = Math.min(1.25, Math.max(0.22, imgW / refW));
+        return {
+          player: Number.isFinite(player) ? player : MAP_DOT_RADIUS_PLAYER * scale,
+          other: Number.isFinite(other) ? other : MAP_DOT_RADIUS_OTHER * scale,
+        };
+      }
+
+      function drawMapCarDot(ctx, x, y, isPlayer, teamColor, radii = null) {
+        const r = radii || { player: MAP_DOT_RADIUS_PLAYER, other: MAP_DOT_RADIUS_OTHER };
+        const radius = isPlayer ? r.player : r.other;
         ctx.save();
         ctx.fillStyle = teamColor;
         ctx.strokeStyle = isPlayer ? "#ffffff" : "rgba(255,255,255,0.85)";
-        ctx.lineWidth = isPlayer ? 2.5 : 1.5;
+        ctx.lineWidth = isPlayer ? Math.max(1, radius * 0.18) : Math.max(0.75, radius * 0.17);
         ctx.beginPath();
         ctx.arc(x, y, radius, 0, Math.PI * 2);
         ctx.fill();
@@ -2237,6 +2358,50 @@
       const MOCK_MELBOURNE_TRACK_LENGTH_M = 5276;
       const MOCK_MELBOURNE_LAP_START_M = Math.round(MOCK_MELBOURNE_TRACK_LENGTH_M * 0.138);
 
+      function getSelectedMockTrack() {
+        const slug = String(mockTrackSelect.value || "").trim().toLowerCase();
+        return mockTrackCatalog.find((t) => t.track_slug === slug) || null;
+      }
+
+      function applyMockTrackSelection(track) {
+        if (!track) return;
+        mockTrackSlug = track.track_slug;
+        mockTrackName = track.track_name || track.track_slug;
+        mockLapTimeMs = Number(track.demo_lap_time_ms) || 90000;
+        mockTrackLengthM = Number(track.track_length_m) || mockTrackLengthM;
+      }
+
+      async function initMockTrackList() {
+        try {
+          const response = await fetch("http://localhost:8000/track-map-configs");
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          const payload = await response.json();
+          mockTrackCatalog = Array.isArray(payload.tracks) ? payload.tracks : [];
+          mockTrackSelect.innerHTML = "";
+          if (!mockTrackCatalog.length) {
+            mockTrackSelect.innerHTML = '<option value="">No tracks configured</option>';
+            mockDataBtn.disabled = true;
+            return;
+          }
+          for (const track of mockTrackCatalog) {
+            const option = document.createElement("option");
+            option.value = track.track_slug;
+            option.textContent = track.calibrated
+              ? track.track_name || track.track_slug
+              : `${track.track_name || track.track_slug} (uncalibrated)`;
+            mockTrackSelect.appendChild(option);
+          }
+          const melbourne = mockTrackCatalog.find((t) => t.track_slug === "melbourne");
+          mockTrackSelect.value = melbourne ? "melbourne" : mockTrackCatalog[0].track_slug;
+          applyMockTrackSelection(getSelectedMockTrack());
+          mockDataBtn.disabled = false;
+        } catch (error) {
+          mockTrackSelect.innerHTML = '<option value="">Tracks unavailable</option>';
+          mockDataBtn.disabled = true;
+          setDbToolStatus(`Could not load track list: ${error.message}`, "err");
+        }
+      }
+
       function buildMockTowerData() {
         // [name, team_id, visual compound, delta_ms] — 16 soft, 17 medium, 18 hard, 7 inter, 8 wet
         const mockGrid = [
@@ -2341,6 +2506,8 @@
         battery: {
           ers_store_pct: 0.68,
           ers_deploy_mode: 3,
+          engine_power_ice_w: 450000,
+          engine_power_mguk_w: 120000,
           ers_harvested_mguk: 1.2,
           ers_harvested_mguh: 0.35,
           ers_deployed_this_lap: 2.1,
@@ -2376,13 +2543,13 @@
         return Number(loadedTrackMapConfig?.start_finish?.progress ?? 0.138);
       }
 
-      function waitForMockMapAssets(slug, timeoutMs = 15000) {
-        const trackName = slug === "melbourne" ? "Melbourne" : slug;
+      function waitForMockMapAssets(slug, trackName, timeoutMs = 15000) {
+        const displayName = trackName || slug;
         return new Promise((resolve, reject) => {
           const started = performance.now();
           const tick = () => {
-            ensureTrackModelLoaded(trackName);
-            ensureTrackMapConfigLoaded(trackName);
+            ensureTrackModelLoaded(displayName);
+            ensureTrackMapConfigLoaded(displayName);
             const modelReady =
               trackModelResolutionComplete &&
               loadedTrackModelSlug === slug &&
@@ -2401,7 +2568,7 @@
               return;
             }
             if (performance.now() - started > timeoutMs) {
-              reject(new Error("Timed out waiting for Melbourne map assets"));
+              reject(new Error(`Timed out waiting for ${displayName} map assets`));
               return;
             }
             setTimeout(tick, 50);
@@ -2411,9 +2578,13 @@
       }
 
       function buildAnimatedMockTelemetry(elapsedMs) {
-        const trackLen = MOCK_MELBOURNE_TRACK_LENGTH_M;
+        const trackLen =
+          Number(loadedTrackModel?.track_length_m) ||
+          Number(loadedTrackMapConfig?.track_length_m) ||
+          mockTrackLengthM;
         const sfProgress = getMockStartFinishProgress();
-        const lapPhase = (elapsedMs % MOCK_LAP_TIME_MS) / MOCK_LAP_TIME_MS;
+        const lapTimeMs = mockLapTimeMs || 90000;
+        const lapPhase = (elapsedMs % lapTimeMs) / lapTimeMs;
         const leaderDistance = (sfProgress * trackLen + lapPhase * trackLen) % trackLen;
         const pathProgress = leaderDistance / trackLen;
 
@@ -2435,8 +2606,13 @@
           brake: lapPhase > 0.72 && lapPhase < 0.78 ? 0.88 : 0,
           lap: {
             ...MOCK_TELEMETRY.lap,
-            current_ms: Math.round(lapPhase * MOCK_LAP_TIME_MS),
+            current_ms: Math.round(lapPhase * lapTimeMs),
             lap_distance_m: leaderDistance,
+          },
+          session: {
+            ...MOCK_TELEMETRY.session,
+            track_name: mockTrackName,
+            track_length_m: trackLen,
           },
           position,
           cars: [],
@@ -2459,13 +2635,29 @@
       }
 
       async function loadMockTelemetry() {
+        const track = getSelectedMockTrack();
+        if (!track) {
+          setDbToolStatus("Select a track first.", "err");
+          return;
+        }
+        applyMockTrackSelection(track);
+        // Prefer length from catalog; refine after assets load.
+        mockTrackLengthM = Number(track.track_length_m) || mockTrackLengthM;
+
         mockPreviewActive = true;
         stopMockAnimation();
-        statusEl.textContent = "Mock preview — loading Melbourne map...";
+        statusEl.textContent = `Mock preview — loading ${mockTrackName} map...`;
         statusEl.classList.remove("waiting", "error");
-        setDbToolStatus("Loading Melbourne map assets for mock preview...", null);
+        setDbToolStatus(`Loading ${mockTrackName} map assets for mock preview...`, null);
         try {
-          await waitForMockMapAssets("melbourne");
+          await waitForMockMapAssets(mockTrackSlug, mockTrackName);
+          mockTrackLengthM =
+            Number(loadedTrackModel?.track_length_m) ||
+            Number(loadedTrackMapConfig?.track_length_m) ||
+            mockTrackLengthM;
+          if (Number(loadedTrackMapConfig?.demo_lap_time_ms) > 0) {
+            mockLapTimeMs = Number(loadedTrackMapConfig.demo_lap_time_ms);
+          }
         } catch (error) {
           mockPreviewActive = false;
           statusEl.textContent = "Mock preview failed — is the backend running?";
@@ -2475,9 +2667,9 @@
         }
         mockAnimStartMs = null;
         mockAnimRafId = requestAnimationFrame(mockAnimationFrame);
-        statusEl.textContent = "Mock preview — refresh page to return to live data";
+        statusEl.textContent = `Mock preview (${mockTrackName}) — refresh page to return to live data`;
         statusEl.classList.add("live");
-        setDbToolStatus("Mock telemetry running (Melbourne lap replay).", "ok");
+        setDbToolStatus(`Mock telemetry running (${mockTrackName} lap replay).`, "ok");
       }
 
       function render(data) {
@@ -2522,11 +2714,18 @@
         batteryFillEl.style.width = `${batteryPct * 100}%`;
         batteryTextEl.textContent = `${Math.round(batteryPct * 100)}%`;
 
-        const ersDeployLabels = ["Off", "Medium", "Hot Lap", "Overtake"];
+        const ersDeployLabels = ["Off", "Medium", "Hot Lap", "Boost"];
         const deployMode = Number(battery.ers_deploy_mode ?? 0);
         ersDeployModeEl.textContent = ersDeployLabels[deployMode] ?? `Mode ${deployMode}`;
 
         if (battery.regulations_2026) {
+          const formatPowerKw = (watts) => {
+            const kw = Number(watts || 0) / 1000;
+            return kw >= 100 ? `${Math.round(kw)} kW` : `${kw.toFixed(1)} kW`;
+          };
+          enginePowerIceEl.textContent = formatPowerKw(battery.engine_power_ice_w);
+          enginePowerMgukEl.textContent = formatPowerKw(battery.engine_power_mguk_w);
+
           if (battery.overtake_active) {
             overtakeStatusEl.textContent = "Active";
           } else if (battery.overtake_available) {
@@ -2553,6 +2752,8 @@
             ersHarvestLimitEl.textContent = "—";
           }
         } else {
+          enginePowerIceEl.textContent = "—";
+          enginePowerMgukEl.textContent = "—";
           overtakeStatusEl.textContent = "—";
           activeAeroStatusEl.textContent = "—";
           ersHarvestLimitEl.textContent = "—";
@@ -2811,8 +3012,15 @@
         callDbEndpoint("/api/db/test-delete");
       });
       mockDataBtn.addEventListener("click", loadMockTelemetry);
+      mockTrackSelect.addEventListener("change", () => {
+        applyMockTrackSelection(getSelectedMockTrack());
+        if (mockPreviewActive) {
+          loadMockTelemetry();
+        }
+      });
 
       setInterval(refreshUdpDiagnostics, 3000);
+      initMockTrackList();
       connect();
     </script>
   </body>
