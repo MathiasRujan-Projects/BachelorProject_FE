@@ -28,7 +28,7 @@ body {
 
 .analytics-shell {
   display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
+  grid-template-columns: 300px minmax(0, 1fr);
   min-height: 100vh;
 }
 
@@ -147,6 +147,191 @@ body {
   text-decoration: underline;
 }
 
+.view-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.view-nav a {
+  flex: 1 1 auto;
+  text-align: center;
+  padding: 8px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--panel2);
+  color: var(--muted);
+  font-size: 0.78rem;
+  text-decoration: none;
+}
+
+.view-nav a.active {
+  color: var(--text);
+  border-color: #3d4d6a;
+  background: #243044;
+}
+
+.retry-btn {
+  margin-top: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--panel2);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 0.8rem;
+}
+
+.ready-headline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  margin-bottom: 16px;
+  font-weight: 600;
+}
+
+.ready-headline--pass {
+  background: #13261c;
+  border-color: #2d6a45;
+}
+
+.ready-headline--warn {
+  background: #2a2314;
+  border-color: #7a5b20;
+}
+
+.ready-headline--fail {
+  background: #301818;
+  border-color: #5a2a2a;
+}
+
+.ready-badge {
+  text-transform: uppercase;
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-weight: 700;
+}
+
+.ready-badge--pass {
+  background: #1f6b3a;
+  color: #d8ffe6;
+}
+
+.ready-badge--warn {
+  background: #8a6414;
+  color: #fff4d4;
+}
+
+.ready-badge--fail {
+  background: #8a2c2c;
+  color: #ffd6d6;
+}
+
+.ready-list {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.ready-item {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+.ready-item--fail {
+  border-color: #5a2a2a;
+}
+
+.ready-item--warn {
+  border-color: #7a5b20;
+}
+
+.ready-item__top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.ready-item__detail {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.ready-item__why {
+  margin: 4px 0 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.track-coverage {
+  list-style: none;
+  margin: 0;
+  padding: 0 10px 8px;
+  display: grid;
+  gap: 8px;
+}
+
+.track-coverage li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.9rem;
+}
+
+.session-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.session-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+
+.session-row__title {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.danger-btn {
+  flex-shrink: 0;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid #5a2a2a;
+  background: #8a2c2c;
+  color: #ffd6d6;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.danger-btn:hover:not(:disabled) {
+  background: #a33636;
+}
+
+.danger-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 select.input {
   width: 100%;
   padding: 8px 10px;
@@ -201,6 +386,50 @@ select.input {
   font-size: 1.1rem;
   font-weight: 600;
   margin-top: 4px;
+}
+
+.weather-tile {
+  grid-column: span 2;
+  min-width: 0;
+}
+
+.weather-latest {
+  margin-left: 8px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.weather-timeline {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.weather-timeline li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 0.92rem;
+  font-weight: 500;
+  padding: 4px 0;
+  border-top: 1px solid var(--border);
+}
+
+.weather-name {
+  color: var(--text);
+}
+
+.weather-lap {
+  color: var(--muted);
+  font-weight: 500;
+  white-space: nowrap;
 }
 
 .track-canvas-wrap {

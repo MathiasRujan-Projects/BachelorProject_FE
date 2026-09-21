@@ -38,10 +38,80 @@
         flex-direction: column;
         gap: 16px;
       }
+      .left-rail .fbt-panel {
+        padding-top: 18px;
+      }
+      .left-rail .fbt-panel .label {
+        margin-bottom: 4px;
+      }
+      .left-rail .fbt-car-wrap {
+        overflow: hidden;
+      }
+      .left-rail .fbt-car-wrap .car {
+        min-height: 0;
+        padding: 0 6px;
+        transform: scale(0.5);
+        transform-origin: top center;
+        margin-bottom: -270px;
+      }
       @media (max-width: 900px) {
         .app-layout {
           grid-template-columns: 1fr;
           max-width: min(760px, 100%);
+        }
+      }
+      /* Vertical / portrait monitors: car under timing tower, map under fuel & ERS */
+      @media (orientation: portrait), (max-aspect-ratio: 5/6) {
+        body {
+          padding: 16px 12px 32px;
+        }
+        .page-wrap {
+          width: min(100%, 98vw);
+          max-width: none;
+        }
+        .app-layout {
+          grid-template-columns: minmax(200px, 30vw) minmax(0, 1fr);
+          max-width: none;
+          gap: 14px;
+        }
+        .timing-tower__list {
+          max-height: 30vh;
+        }
+        .left-rail .fbt-panel {
+          padding: 14px 10px 10px;
+        }
+        .left-rail .fbt-car-wrap {
+          overflow: hidden;
+          margin: 0 -6px;
+        }
+        .left-rail .fbt-car-wrap .car {
+          min-height: 0;
+          padding: 0 4px;
+          transform: scale(0.46);
+          transform-origin: top center;
+          margin-bottom: -290px;
+        }
+        .left-rail .fbt-car-wrap .left-container,
+        .left-rail .fbt-car-wrap .right-container {
+          min-width: 72px;
+          margin-top: 40px;
+        }
+        .left-rail .fbt-car-wrap .front-tyre p,
+        .left-rail .fbt-car-wrap .rear-tyre p {
+          font-size: 15px;
+        }
+        .left-rail .fbt-compound-badge img {
+          width: 28px;
+          height: 28px;
+        }
+        .track-map-panel .track-map-wrap--image {
+          --track-map-max-h: min(52vh, 640px);
+        }
+      }
+      @media (max-width: 900px) {
+        .left-rail .fbt-car-wrap .car {
+          transform: scale(0.72);
+          margin-bottom: -150px;
         }
       }
       .card {
@@ -68,6 +138,47 @@
         color: var(--muted);
         line-height: 1.35;
       }
+      .setup-card {
+        padding: 16px 18px 18px;
+      }
+      .setup-card .side-title {
+        margin-bottom: 4px;
+      }
+      .setup-card .side-hint {
+        margin-bottom: 12px;
+      }
+      .setup-group {
+        margin: 0 0 12px;
+      }
+      .setup-group:last-child {
+        margin-bottom: 0;
+      }
+      .setup-group__title {
+        margin: 0 0 2px;
+        font-size: 0.68rem;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: #8b95a8;
+      }
+      .setup-card .kv {
+        padding: 2px 0;
+        font-size: 0.8rem;
+      }
+      .setup-card .kv.setup-live strong {
+        color: #ffb4a8;
+      }
+      .setup-card--main {
+        grid-column: 1 / -1;
+      }
+      .setup-card--main .setup-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px 20px;
+      }
+      .setup-card--main .setup-group {
+        margin: 0;
+      }
       .actions-vertical {
         display: flex;
         flex-direction: column;
@@ -76,6 +187,21 @@
       .actions-vertical .btn {
         width: 100%;
         text-align: center;
+      }
+      .actions-vertical label {
+        display: block;
+        font-size: 0.78rem;
+        color: var(--muted);
+        margin: 0;
+      }
+      .actions-vertical select {
+        width: 100%;
+        background: #0d1420;
+        border: 1px solid #2d3a55;
+        color: #f4f7ff;
+        border-radius: 8px;
+        padding: 8px 10px;
+        font-size: 0.85rem;
       }
       .btn--accent {
         border-color: #5a2a2a;
@@ -304,6 +430,26 @@
         border-radius: 10px;
         background: #0a0f16;
         border: 1px solid #2a3346;
+      }
+      .track-map-wrap--image {
+        width: min(100%, calc(var(--track-map-max-h, 560px) * var(--track-map-ar-w, 1008) / var(--track-map-ar-h, 1193)));
+        max-height: var(--track-map-max-h, 560px);
+        aspect-ratio: var(--track-map-ar-w, 1008) / var(--track-map-ar-h, 1193);
+        margin: 0 auto;
+      }
+      .track-map-wrap--image canvas#trackMap {
+        width: 100%;
+        height: 100%;
+        max-height: none;
+        object-fit: unset;
+      }
+      .map-calibrator-link {
+        font-size: 0.78rem;
+        color: #80a6ff;
+        text-decoration: none;
+      }
+      .map-calibrator-link:hover {
+        text-decoration: underline;
       }
       .track-map-handles {
         position: absolute;
@@ -723,8 +869,12 @@
       <header class="top-nav">
         <strong>F1 2025 Telemetry</strong>
         <nav>
-          <a href="#" class="active" aria-current="page">Live</a>
+          <a href="#" class="active" aria-current="page">Classic live</a>
+          <a href="/pitwall/">Pit wall</a>
+          <a href="/simulated_final/">Simulated Final</a>
           <a href="/analytics/">Analytics</a>
+          <a href="tools/map-testing.html">Map testing</a>
+          <a href="tools/map-calibrator.html">Calibrator</a>
         </nav>
       </header>
     <div class="app-layout">
@@ -739,65 +889,7 @@
             <li class="timing-tower__empty">Waiting for session data…</li>
           </ol>
         </aside>
-        <aside class="card card--side" aria-label="Database tools">
-          <h2 class="side-title">Database</h2>
-          <p class="side-hint">Inserisce una riga di prova per ogni tabella, oppure rimuove solo i dati di quel test.</p>
-          <div class="actions-vertical">
-            <button type="button" id="dbTestBtn" class="btn btn--accent">Test DB connection</button>
-            <button type="button" id="dbDeleteBtn" class="btn">Delete test data</button>
-            <button type="button" id="mockDataBtn" class="btn">Preview mock telemetry</button>
-          </div>
-          <p id="dbToolStatus" class="db-tool-status" role="status"></p>
-        </aside>
-      </div>
-      <main class="card card--main">
-      <h1>F1 2025 Live Telemetry</h1>
-      <section class="grid">
-        <article class="stat" style="grid-column: 1 / -1">
-          <span class="label">Speed</span>
-          <div class="speed"><span id="speed">0</span><small>km/h</small></div>
-        </article>
-        <article class="stat">
-          <span class="label">Throttle</span>
-          <div class="bar"><div id="throttleFill" class="fill"></div></div>
-          <div id="throttleText">0%</div>
-        </article>
-        <article class="stat">
-          <span class="label">Brake</span>
-          <div class="bar"><div id="brakeFill" class="fill"></div></div>
-          <div id="brakeText">0%</div>
-        </article>
-        <article class="stat" style="grid-column: 1 / -1">
-          <span class="label">Gear</span>
-          <div id="gear" class="gear">N</div>
-        </article>
-        <article class="stat">
-          <span class="label">Lap Time</span>
-          <div class="kv"><span class="muted">Current</span><strong id="lapCurrent">00:00.000</strong></div>
-          <div class="kv"><span class="muted">Last</span><strong id="lapLast">00:00.000</strong></div>
-        </article>
-        <article class="stat">
-          <span class="label">Sectors</span>
-          <div class="kv"><span class="muted">Sector 1</span><strong id="sector1">00:00.000</strong></div>
-          <div class="kv"><span class="muted">Sector 2</span><strong id="sector2">00:00.000</strong></div>
-          <div class="kv"><span class="muted">Sector 3</span><strong id="sector3">00:00.000</strong></div>
-        </article>
-        <article class="stat">
-          <span class="label">Fuel</span>
-          <div class="kv"><span class="muted">In tank</span><strong id="fuelInTank">0.00 L</strong></div>
-          <div class="kv"><span class="muted">Capacity</span><strong id="fuelCapacity">0.00 L</strong></div>
-          <div class="kv"><span class="muted">Laps left</span><strong id="fuelLaps">0.00</strong></div>
-        </article>
-        <article class="stat">
-          <span class="label">Hybrid / ERS</span>
-          <div class="bar"><div id="batteryFill" class="fill"></div></div>
-          <div id="batteryText">0%</div>
-          <div class="kv"><span class="muted">Deploy mode</span><strong id="ersDeployMode">—</strong></div>
-          <div class="kv"><span class="muted">Overtake</span><strong id="overtakeStatus">—</strong></div>
-          <div class="kv"><span class="muted">Active aero</span><strong id="activeAeroStatus">—</strong></div>
-          <div class="kv"><span class="muted">Harvest limit / lap</span><strong id="ersHarvestLimit">—</strong></div>
-        </article>
-        <article class="stat fbt-panel" style="grid-column: 1 / -1">
+        <aside class="card card--side fbt-panel" aria-label="Tyres and car damage">
           <span class="label fbt-tyres-heading">
             Tyres
             <span class="fbt-compound-badge">
@@ -919,8 +1011,116 @@
               </div>
             </div>
           </div>
+        </aside>
+        <aside class="card card--side" aria-label="Database tools">
+          <h2 class="side-title">Database</h2>
+          <p class="side-hint">Inserisce una riga di prova per ogni tabella, oppure rimuove solo i dati di quel test.</p>
+          <div class="actions-vertical">
+            <button type="button" id="dbTestBtn" class="btn btn--accent">Test DB connection</button>
+            <button type="button" id="dbDeleteBtn" class="btn">Delete test data</button>
+            <label for="mockTrackSelect">Mock track</label>
+            <select id="mockTrackSelect" aria-label="Mock track for simulation">
+              <option value="">Loading tracks…</option>
+            </select>
+            <button type="button" id="mockDataBtn" class="btn">Preview mock telemetry</button>
+          </div>
+          <p id="dbToolStatus" class="db-tool-status" role="status"></p>
+        </aside>
+      </div>
+      <main class="card card--main">
+      <h1>F1 2025 Live Telemetry</h1>
+      <section class="grid main-grid">
+        <article class="stat" style="grid-column: 1 / -1">
+          <span class="label">Speed</span>
+          <div class="speed"><span id="speed">0</span><small>km/h</small></div>
+        </article>
+        <article class="stat">
+          <span class="label">Throttle</span>
+          <div class="bar"><div id="throttleFill" class="fill"></div></div>
+          <div id="throttleText">0%</div>
+        </article>
+        <article class="stat">
+          <span class="label">Brake</span>
+          <div class="bar"><div id="brakeFill" class="fill"></div></div>
+          <div id="brakeText">0%</div>
         </article>
         <article class="stat" style="grid-column: 1 / -1">
+          <span class="label">Gear</span>
+          <div id="gear" class="gear">N</div>
+        </article>
+        <article class="stat">
+          <span class="label">Lap Time</span>
+          <div class="kv"><span class="muted">Current</span><strong id="lapCurrent">00:00.000</strong></div>
+          <div class="kv"><span class="muted">Last</span><strong id="lapLast">00:00.000</strong></div>
+        </article>
+        <article class="stat">
+          <span class="label">Sectors</span>
+          <div class="kv"><span class="muted">Sector 1</span><strong id="sector1">00:00.000</strong></div>
+          <div class="kv"><span class="muted">Sector 2</span><strong id="sector2">00:00.000</strong></div>
+          <div class="kv"><span class="muted">Sector 3</span><strong id="sector3">00:00.000</strong></div>
+        </article>
+        <article class="stat">
+          <span class="label">Fuel</span>
+          <div class="kv"><span class="muted">In tank</span><strong id="fuelInTank">0.00 L</strong></div>
+          <div class="kv"><span class="muted">Capacity</span><strong id="fuelCapacity">0.00 L</strong></div>
+          <div class="kv"><span class="muted">Laps left</span><strong id="fuelLaps">0.00</strong></div>
+        </article>
+        <article class="stat">
+          <span class="label">Hybrid / ERS</span>
+          <div class="bar"><div id="batteryFill" class="fill"></div></div>
+          <div id="batteryText">0%</div>
+          <div class="kv"><span class="muted">Deploy mode</span><strong id="ersDeployMode">—</strong></div>
+          <div class="kv"><span class="muted">Boost mode</span><strong id="overtakeStatus">—</strong></div>
+          <div class="kv"><span class="muted">ICE power</span><strong id="enginePowerIce">—</strong></div>
+          <div class="kv"><span class="muted">MGU-K power</span><strong id="enginePowerMguk">—</strong></div>
+          <div class="kv"><span class="muted">Active aero</span><strong id="activeAeroStatus">—</strong></div>
+          <div class="kv"><span class="muted">Harvest limit / lap</span><strong id="ersHarvestLimit">—</strong></div>
+        </article>
+        <article class="stat setup-card setup-card--main" aria-label="Session car setup">
+          <span class="label">Car setup</span>
+          <p class="side-hint" id="carSetupHint">Waiting for Car Setups packet…</p>
+          <div class="setup-grid">
+            <div class="setup-group">
+              <p class="setup-group__title">Aero</p>
+              <div class="kv setup-live"><span class="muted">Front wing</span><strong id="setupFrontWing">—</strong></div>
+              <div class="kv"><span class="muted">Rear wing</span><strong id="setupRearWing">—</strong></div>
+              <div class="kv setup-live"><span class="muted">Next pit wing</span><strong id="setupNextWing">—</strong></div>
+            </div>
+            <div class="setup-group">
+              <p class="setup-group__title">Differential</p>
+              <div class="kv setup-live"><span class="muted">On throttle</span><strong id="setupOnThrottle">—</strong></div>
+              <div class="kv"><span class="muted">Off throttle</span><strong id="setupOffThrottle">—</strong></div>
+            </div>
+            <div class="setup-group">
+              <p class="setup-group__title">Brakes</p>
+              <div class="kv setup-live"><span class="muted">Brake bias</span><strong id="setupBrakeBias">—</strong></div>
+              <div class="kv"><span class="muted">Brake pressure</span><strong id="setupBrakePressure">—</strong></div>
+              <div class="kv"><span class="muted">Engine braking</span><strong id="setupEngineBraking">—</strong></div>
+            </div>
+            <div class="setup-group">
+              <p class="setup-group__title">Geometry</p>
+              <div class="kv"><span class="muted">Camber F / R</span><strong id="setupCamber">—</strong></div>
+              <div class="kv"><span class="muted">Toe F / R</span><strong id="setupToe">—</strong></div>
+            </div>
+            <div class="setup-group">
+              <p class="setup-group__title">Suspension</p>
+              <div class="kv"><span class="muted">Spring F / R</span><strong id="setupSpring">—</strong></div>
+              <div class="kv"><span class="muted">ARB F / R</span><strong id="setupArb">—</strong></div>
+              <div class="kv"><span class="muted">Ride height F / R</span><strong id="setupRideHeight">—</strong></div>
+            </div>
+            <div class="setup-group">
+              <p class="setup-group__title">Tyre pressure</p>
+              <div class="kv"><span class="muted">Front L / R</span><strong id="setupPressureFront">—</strong></div>
+              <div class="kv"><span class="muted">Rear L / R</span><strong id="setupPressureRear">—</strong></div>
+            </div>
+            <div class="setup-group">
+              <p class="setup-group__title">Load</p>
+              <div class="kv"><span class="muted">Fuel load</span><strong id="setupFuelLoad">—</strong></div>
+              <div class="kv"><span class="muted">Ballast</span><strong id="setupBallast">—</strong></div>
+            </div>
+          </div>
+        </article>
+        <article class="stat track-map-panel" style="grid-column: 1 / -1">
           <span class="label">Track Map (live position)</span>
           <div class="track-map-wrap" id="trackMapWrap">
             <canvas id="trackMap" width="900" height="260"></canvas>
@@ -943,6 +1143,7 @@
           <div class="kv"><span class="muted">Track</span><strong id="trackName">Unknown</strong></div>
           <div class="kv"><span class="muted">Track length</span><strong id="trackLength">0 m</strong></div>
           <div class="kv"><span class="muted">Map status</span><strong id="mapStatus">Calibrating...</strong></div>
+          <div class="kv"><span class="muted">Map calibration</span><a class="map-calibrator-link" href="tools/map-calibrator.html" target="_blank" rel="noopener">Open calibrator tool</a></div>
           <div class="kv"><span class="muted">Capture</span><strong id="captureStatusText">Idle</strong></div>
         </article>
       </section>
@@ -971,8 +1172,28 @@
       const batteryTextEl = document.getElementById("batteryText");
       const ersDeployModeEl = document.getElementById("ersDeployMode");
       const overtakeStatusEl = document.getElementById("overtakeStatus");
+      const enginePowerIceEl = document.getElementById("enginePowerIce");
+      const enginePowerMgukEl = document.getElementById("enginePowerMguk");
       const activeAeroStatusEl = document.getElementById("activeAeroStatus");
       const ersHarvestLimitEl = document.getElementById("ersHarvestLimit");
+      const carSetupHintEl = document.getElementById("carSetupHint");
+      const setupFrontWingEl = document.getElementById("setupFrontWing");
+      const setupRearWingEl = document.getElementById("setupRearWing");
+      const setupNextWingEl = document.getElementById("setupNextWing");
+      const setupOnThrottleEl = document.getElementById("setupOnThrottle");
+      const setupOffThrottleEl = document.getElementById("setupOffThrottle");
+      const setupBrakeBiasEl = document.getElementById("setupBrakeBias");
+      const setupBrakePressureEl = document.getElementById("setupBrakePressure");
+      const setupEngineBrakingEl = document.getElementById("setupEngineBraking");
+      const setupCamberEl = document.getElementById("setupCamber");
+      const setupToeEl = document.getElementById("setupToe");
+      const setupSpringEl = document.getElementById("setupSpring");
+      const setupArbEl = document.getElementById("setupArb");
+      const setupRideHeightEl = document.getElementById("setupRideHeight");
+      const setupPressureFrontEl = document.getElementById("setupPressureFront");
+      const setupPressureRearEl = document.getElementById("setupPressureRear");
+      const setupFuelLoadEl = document.getElementById("setupFuelLoad");
+      const setupBallastEl = document.getElementById("setupBallast");
       const TYRE_RL = 0;
       const TYRE_RR = 1;
       const TYRE_FL = 2;
@@ -1026,10 +1247,18 @@
       const dbTestBtn = document.getElementById("dbTestBtn");
       const dbDeleteBtn = document.getElementById("dbDeleteBtn");
       const mockDataBtn = document.getElementById("mockDataBtn");
+      const mockTrackSelect = document.getElementById("mockTrackSelect");
       const timingTowerList = document.getElementById("timingTowerList");
       const towerSessionMode = document.getElementById("towerSessionMode");
       const towerLapInfo = document.getElementById("towerLapInfo");
       let mockPreviewActive = false;
+      let mockAnimRafId = 0;
+      let mockAnimStartMs = null;
+      let mockTrackCatalog = [];
+      let mockLapTimeMs = 82478;
+      let mockTrackLengthM = 5276;
+      let mockTrackName = "Melbourne";
+      let mockTrackSlug = "melbourne";
       const SESSION_TYPE_LABELS = {
         1: "P1",
         2: "P2",
@@ -1056,6 +1285,9 @@
         8: "#FF8000",
         9: "#52E252",
       };
+      /** Dot radii on track map (200% larger than previous 4.5 / 3 px). */
+      const MAP_DOT_RADIUS_PLAYER = 13.5;
+      const MAP_DOT_RADIUS_OTHER = 9;
       const dbToolStatusEl = document.getElementById("dbToolStatus");
       /** 180 = flip schermo come da progetto; altri valori disattivano quel flip. */
       const MAP_ROTATION_DEG = 180;
@@ -1162,6 +1394,18 @@
       let trackModelFetchPending = false;
       let trackModelPendingFetchSlug = "";
       let trackModelFetchGeneration = 0;
+      let loadedTrackMapConfig = null;
+      let loadedTrackMapConfigSlug = "";
+      let trackMapConfigResolvedForSlug = "";
+      let trackMapConfigResolutionComplete = false;
+      let trackMapConfigIsMissing = false;
+      let trackMapConfigFetchPending = false;
+      let trackMapConfigPendingFetchSlug = "";
+      let trackMapConfigFetchGeneration = 0;
+      let loadedTrackMapImage = null;
+      let loadedTrackMapImageSlug = "";
+      let trackMapImageLoadPending = false;
+      const trackMapWrapEl = document.getElementById("trackMapWrap");
 
       function isKnownTrackName(name) {
         const s = String(name || "").trim();
@@ -1176,7 +1420,11 @@
         const mapFrozen = Boolean(trackMap.frozen);
         const points = trackMap.points || [];
         const hasLiveOutline = points.length >= 2 || mapFrozen;
-        if (loadedTrackModel) {
+        if (loadedTrackMapConfig && loadedTrackMapImage) {
+          mapStatusEl.textContent = loadedTrackMapConfig.calibrated
+            ? "Using AC track map"
+            : "AC map loaded — open calibrator to align";
+        } else if (loadedTrackModel) {
           mapStatusEl.textContent = "Using saved track model";
         } else if (mapFrozen) {
           mapStatusEl.textContent = "Locked circuit map";
@@ -1200,7 +1448,8 @@
           session.track_name,
           Array.isArray(data.cars_progress) ? data.cars_progress : [],
           Number(session.track_length_m || 0),
-          Number(data.player_car_index ?? 0)
+          Number(data.player_car_index ?? 0),
+          Array.isArray(data.participants) ? data.participants : []
         );
       }
 
@@ -1216,6 +1465,58 @@
         const seconds = Math.floor((total % 60000) / 1000);
         const millis = total % 1000;
         return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}.${String(millis).padStart(3, "0")}`;
+      }
+
+      function setupHasValue(value) {
+        return value != null && value !== "" && Number.isFinite(Number(value));
+      }
+
+      function formatSetupInt(value, suffix) {
+        if (!setupHasValue(value)) return "—";
+        const n = Math.round(Number(value));
+        return suffix ? `${n}${suffix}` : String(n);
+      }
+
+      function formatSetupFixed(value, digits, suffix) {
+        if (!setupHasValue(value)) return "—";
+        const text = Number(value).toFixed(digits);
+        return suffix ? `${text}${suffix}` : text;
+      }
+
+      function formatSetupPair(left, right, digits, suffix) {
+        if (!setupHasValue(left) && !setupHasValue(right)) return "—";
+        const fmt = (v) => (digits == null ? formatSetupInt(v) : formatSetupFixed(v, digits));
+        const core = `${fmt(left)} / ${fmt(right)}`;
+        return suffix ? `${core}${suffix}` : core;
+      }
+
+      function updateCarSetupPanel(cs) {
+        const setup = cs && typeof cs === "object" ? cs : {};
+        const ready = setupHasValue(setup.front_wing) || setupHasValue(setup.brake_bias);
+        if (carSetupHintEl) {
+          carSetupHintEl.textContent = ready
+            ? "Session garage setup. Highlighted values can change in-race."
+            : "Waiting for Car Setups packet…";
+        }
+        setupFrontWingEl.textContent = formatSetupInt(setup.front_wing);
+        setupRearWingEl.textContent = formatSetupInt(setup.rear_wing);
+        setupNextWingEl.textContent = setupHasValue(setup.next_front_wing)
+          ? formatSetupFixed(setup.next_front_wing, 0)
+          : "—";
+        setupOnThrottleEl.textContent = formatSetupInt(setup.on_throttle, "%");
+        setupOffThrottleEl.textContent = formatSetupInt(setup.off_throttle, "%");
+        setupBrakeBiasEl.textContent = formatSetupInt(setup.brake_bias, "%");
+        setupBrakePressureEl.textContent = formatSetupInt(setup.brake_pressure, "%");
+        setupEngineBrakingEl.textContent = formatSetupInt(setup.engine_braking, "%");
+        setupCamberEl.textContent = formatSetupPair(setup.front_camber, setup.rear_camber, 2, "°");
+        setupToeEl.textContent = formatSetupPair(setup.front_toe, setup.rear_toe, 2, "°");
+        setupSpringEl.textContent = formatSetupPair(setup.front_suspension, setup.rear_suspension, null, "");
+        setupArbEl.textContent = formatSetupPair(setup.front_anti_roll_bar, setup.rear_anti_roll_bar, null, "");
+        setupRideHeightEl.textContent = formatSetupPair(setup.front_ride_height, setup.rear_ride_height, null, "");
+        setupPressureFrontEl.textContent = formatSetupPair(setup.tyre_pressure_fl, setup.tyre_pressure_fr, 1, " psi");
+        setupPressureRearEl.textContent = formatSetupPair(setup.tyre_pressure_rl, setup.tyre_pressure_rr, 1, " psi");
+        setupFuelLoadEl.textContent = formatSetupFixed(setup.fuel_load, 1, " kg");
+        setupBallastEl.textContent = formatSetupInt(setup.ballast);
       }
 
       async function callCaptureEndpoint(path, method = "GET") {
@@ -1336,9 +1637,314 @@
         return { x: Number(points[points.length - 1].x), z: Number(points[points.length - 1].z) };
       }
 
-      function drawTrackMap(points, position, frozen, cars, trackName, carsProgress, trackLength, playerCarIndex) {
-        const w = trackMapCanvas.width;
-        const h = trackMapCanvas.height;
+      function getMapPixelScale(config) {
+        const ini = config.map_ini || {};
+        const refW = Number(ini.WIDTH) || Number(config.image_width) || 1;
+        const imgW = Number(config.image_width) || refW;
+        return imgW / refW;
+      }
+
+      function f1ToAcWorld(x, z, matrix) {
+        const m = matrix || {};
+        return {
+          x: Number(m.a || 1) * x + Number(m.b || 0) * z + Number(m.tx || 0),
+          z: Number(m.c || 0) * x + Number(m.d || 1) * z + Number(m.tz || 0),
+        };
+      }
+
+      function acWorldToPixel(acX, acZ, ini, pixelScale) {
+        return {
+          x: (acX + ini.X_OFFSET) * ini.SCALE_FACTOR * pixelScale + ini.MARGIN * pixelScale,
+          y: (acZ + ini.Z_OFFSET) * ini.SCALE_FACTOR * pixelScale + ini.MARGIN * pixelScale,
+        };
+      }
+
+      function f1WorldToMapPixel(x, z, config) {
+        const ac = f1ToAcWorld(x, z, config.f1_to_ac);
+        const px = acWorldToPixel(ac.x, ac.z, config.map_ini, getMapPixelScale(config));
+        if (config.mirror_x) {
+          px.x = Number(config.image_width || trackMapCanvas.width) - px.x;
+        }
+        return px;
+      }
+
+      function getPixelByProgressFromPath(pixelPath, progress) {
+        if (!Array.isArray(pixelPath) || pixelPath.length === 0) return null;
+        const p = Math.max(0, Math.min(1, Number(progress || 0)));
+        let prev = pixelPath[0];
+        for (let i = 1; i < pixelPath.length; i += 1) {
+          const curr = pixelPath[i];
+          if (Number(curr.progress) >= p) {
+            const a = Number(prev.progress);
+            const b = Number(curr.progress);
+            const ratio = b > a ? (p - a) / (b - a) : 0;
+            return {
+              x: Number(prev.px) + (Number(curr.px) - Number(prev.px)) * ratio,
+              y: Number(prev.py) + (Number(curr.py) - Number(prev.py)) * ratio,
+            };
+          }
+          prev = curr;
+        }
+        const last = pixelPath[pixelPath.length - 1];
+        return { x: Number(last.px), y: Number(last.py) };
+      }
+
+      function getTangentAngleOnPixelPath(pixelPath, progress) {
+        const delta = 0.002;
+        const p0 = getPixelByProgressFromPath(pixelPath, (progress - delta + 1) % 1);
+        const p1 = getPixelByProgressFromPath(pixelPath, (progress + delta) % 1);
+        if (!p0 || !p1) return 0;
+        return Math.atan2(p1.y - p0.y, p1.x - p0.x);
+      }
+
+      function drawCheckeredStartLine(x, y, tangentAngle) {
+        const cols = 2;
+        const rows = 6;
+        const cell = 4;
+        const w = cols * cell;
+        const h = rows * cell;
+        const offset = 10;
+        const nx = -Math.sin(tangentAngle);
+        const ny = Math.cos(tangentAngle);
+
+        trackMapCtx.save();
+        trackMapCtx.translate(x + nx * offset, y + ny * offset);
+        trackMapCtx.rotate(tangentAngle);
+        trackMapCtx.translate(-w / 2, -h / 2);
+        for (let r = 0; r < rows; r += 1) {
+          for (let c = 0; c < cols; c += 1) {
+            trackMapCtx.fillStyle = (r + c) % 2 === 0 ? "#ffffff" : "#101010";
+            trackMapCtx.fillRect(c * cell, r * cell, cell, cell);
+          }
+        }
+        trackMapCtx.strokeStyle = "#ffffff";
+        trackMapCtx.lineWidth = 1.2;
+        trackMapCtx.strokeRect(0, 0, w, h);
+        trackMapCtx.restore();
+      }
+
+      async function ensureTrackMapImageLoaded(slug, config) {
+        if (!slug || !config) return;
+        if (loadedTrackMapImage && loadedTrackMapImageSlug === slug) return;
+        if (trackMapImageLoadPending) return;
+        trackMapImageLoadPending = true;
+        try {
+          const response = await fetch(`http://localhost:8000/track-image/${slug}`);
+          if (!response.ok) throw new Error(String(response.status));
+          const blob = await response.blob();
+          const img = new Image();
+          img.src = URL.createObjectURL(blob);
+          await new Promise((resolve, reject) => {
+            img.onload = resolve;
+            img.onerror = reject;
+          });
+          loadedTrackMapImage = img;
+          loadedTrackMapImageSlug = slug;
+          trackMapWrapEl.classList.add("track-map-wrap--image");
+          updateMapFromLastRender();
+        } catch (_error) {
+          loadedTrackMapImage = null;
+          loadedTrackMapImageSlug = "";
+          trackMapWrapEl.classList.remove("track-map-wrap--image");
+        } finally {
+          trackMapImageLoadPending = false;
+        }
+      }
+
+      async function ensureTrackMapConfigLoaded(trackName) {
+        const slug = slugifyTrackName(trackName);
+        if (!slug || !isKnownTrackName(trackName)) {
+          loadedTrackMapConfig = null;
+          loadedTrackMapConfigSlug = "";
+          trackMapConfigResolvedForSlug = "";
+          trackMapConfigResolutionComplete = true;
+          trackMapConfigIsMissing = false;
+          trackMapConfigFetchPending = false;
+          trackMapConfigPendingFetchSlug = "";
+          loadedTrackMapImage = null;
+          loadedTrackMapImageSlug = "";
+          trackMapWrapEl.classList.remove("track-map-wrap--image");
+          return;
+        }
+        if (slug === trackMapConfigResolvedForSlug && trackMapConfigResolutionComplete) {
+          return;
+        }
+        if (trackMapConfigFetchPending && trackMapConfigPendingFetchSlug === slug) {
+          return;
+        }
+        const myGen = ++trackMapConfigFetchGeneration;
+        trackMapConfigFetchPending = true;
+        trackMapConfigPendingFetchSlug = slug;
+        trackMapConfigResolutionComplete = false;
+        if (loadedTrackMapConfigSlug !== slug) {
+          loadedTrackMapConfig = null;
+          loadedTrackMapConfigSlug = "";
+          loadedTrackMapImage = null;
+          loadedTrackMapImageSlug = "";
+        }
+        try {
+          const response = await fetch(`http://localhost:8000/track-map-config/${slug}`);
+          if (myGen !== trackMapConfigFetchGeneration) return;
+          if (!response.ok) {
+            loadedTrackMapConfig = null;
+            loadedTrackMapConfigSlug = slug;
+            trackMapConfigIsMissing = true;
+          } else {
+            loadedTrackMapConfig = await response.json();
+            loadedTrackMapConfigSlug = slug;
+            trackMapConfigIsMissing = false;
+            await ensureTrackMapImageLoaded(slug, loadedTrackMapConfig);
+          }
+          trackMapConfigResolvedForSlug = slug;
+          trackMapConfigResolutionComplete = true;
+        } catch (_error) {
+          if (myGen !== trackMapConfigFetchGeneration) return;
+          loadedTrackMapConfig = null;
+          loadedTrackMapConfigSlug = slug;
+          trackMapConfigIsMissing = true;
+          trackMapConfigResolvedForSlug = slug;
+          trackMapConfigResolutionComplete = true;
+        } finally {
+          if (myGen === trackMapConfigFetchGeneration) {
+            trackMapConfigFetchPending = false;
+            trackMapConfigPendingFetchSlug = "";
+            updateMapFromLastRender();
+          }
+        }
+      }
+
+      function drawTrackMapWithImage(
+        position,
+        cars,
+        carsProgress,
+        trackLength,
+        playerCarIndex,
+        participants,
+        config,
+        image
+      ) {
+        const iw = Number(config.image_width || image.width);
+        const ih = Number(config.image_height || image.height);
+        if (trackMapCanvas.width !== iw || trackMapCanvas.height !== ih) {
+          trackMapCanvas.width = iw;
+          trackMapCanvas.height = ih;
+        }
+        trackMapWrapEl.classList.add("track-map-wrap--image");
+        trackMapWrapEl.style.setProperty("--track-map-ar-w", String(iw));
+        trackMapWrapEl.style.setProperty("--track-map-ar-h", String(ih));
+        trackMapWrapEl.style.aspectRatio = `${iw} / ${ih}`;
+        trackMapCanvas.style.width = "100%";
+        trackMapCanvas.style.height = "100%";
+
+        trackMapCtx.clearRect(0, 0, iw, ih);
+        trackMapCtx.drawImage(image, 0, 0, iw, ih);
+
+        const mapPoint = (p) => f1WorldToMapPixel(Number(p.x), Number(p.z), config);
+        const pixelPath = Array.isArray(config.pixel_path) ? config.pixel_path : null;
+        const sfProgress = Number(config.start_finish?.progress);
+        if (pixelPath && Number.isFinite(sfProgress)) {
+          const sfPos = getPixelByProgressFromPath(pixelPath, sfProgress);
+          if (sfPos) {
+            drawCheckeredStartLine(
+              sfPos.x,
+              sfPos.y,
+              getTangentAngleOnPixelPath(pixelPath, sfProgress)
+            );
+          }
+        }
+
+        const teamColorByIdx = buildTeamColorByCarIndex(participants);
+        const dotRadii = getMapDotRadii(config);
+
+        if (Array.isArray(carsProgress) && carsProgress.length > 0 && Number(trackLength) > 1000) {
+          for (const car of carsProgress) {
+            const lapDistance = Number(car.lap_distance_m || 0);
+            const resultStatus = Number(car.result_status || 0);
+            if (!Number.isFinite(lapDistance) || resultStatus <= 1) continue;
+            const progress = ((((lapDistance % trackLength) + trackLength) % trackLength) / trackLength);
+            let dot = pixelPath ? getPixelByProgressFromPath(pixelPath, progress) : null;
+            if (!dot && loadedTrackModel && Array.isArray(loadedTrackModel.points)) {
+              const source = getPointByProgressFromModel(loadedTrackModel.points, progress);
+              dot = source ? mapPoint(source) : null;
+            }
+            if (!dot) continue;
+            const carIndex = Number(car.index);
+            const isPlayer = carIndex === Number(playerCarIndex);
+            drawMapCarDot(
+              trackMapCtx,
+              dot.x,
+              dot.y,
+              isPlayer,
+              teamColorForCarIndex(teamColorByIdx, carIndex),
+              dotRadii
+            );
+          }
+        } else if (Array.isArray(cars) && cars.length > 0) {
+          for (let i = 0; i < cars.length; i += 1) {
+            const car = cars[i];
+            if (!Number.isFinite(Number(car.x)) || !Number.isFinite(Number(car.z))) continue;
+            const dot = mapPoint(car);
+            const carIndex = Number.isFinite(Number(car.index)) ? Number(car.index) : i;
+            const isPlayer =
+              carIndex === Number(playerCarIndex) ||
+              (position &&
+                Math.abs(Number(car.x) - Number(position.x || 0)) < 0.2 &&
+                Math.abs(Number(car.z) - Number(position.z || 0)) < 0.2);
+            drawMapCarDot(
+              trackMapCtx,
+              dot.x,
+              dot.y,
+              isPlayer,
+              teamColorForCarIndex(teamColorByIdx, carIndex),
+              dotRadii
+            );
+          }
+        }
+      }
+
+      function drawTrackMap(
+        points,
+        position,
+        frozen,
+        cars,
+        trackName,
+        carsProgress,
+        trackLength,
+        playerCarIndex,
+        participants
+      ) {
+        if (
+          loadedTrackMapConfig &&
+          loadedTrackMapImage &&
+          loadedTrackMapConfigSlug === slugifyTrackName(trackName)
+        ) {
+          drawTrackMapWithImage(
+            position,
+            cars,
+            carsProgress,
+            trackLength,
+            playerCarIndex,
+            participants,
+            loadedTrackMapConfig,
+            loadedTrackMapImage
+          );
+          return;
+        }
+
+        let w = trackMapCanvas.width;
+        let h = trackMapCanvas.height;
+        if (trackMapWrapEl.classList.contains("track-map-wrap--image")) {
+          trackMapWrapEl.classList.remove("track-map-wrap--image");
+          trackMapWrapEl.style.aspectRatio = "";
+          trackMapWrapEl.style.removeProperty("--track-map-ar-w");
+          trackMapWrapEl.style.removeProperty("--track-map-ar-h");
+          trackMapCanvas.style.width = "100%";
+          trackMapCanvas.style.height = "340px";
+          trackMapCanvas.width = 900;
+          trackMapCanvas.height = 260;
+          w = trackMapCanvas.width;
+          h = trackMapCanvas.height;
+        }
         trackMapCtx.clearRect(0, 0, w, h);
         trackMapCtx.fillStyle = "#0a0f16";
         trackMapCtx.fillRect(0, 0, w, h);
@@ -1485,6 +2091,8 @@
         }
         trackMapCtx.stroke();
 
+        const teamColorByIdx = buildTeamColorByCarIndex(participants);
+
         if (Array.isArray(carsProgress) && carsProgress.length > 0 && Number(trackLength) > 1000) {
           for (const car of carsProgress) {
             const lapDistance = Number(car.lap_distance_m || 0);
@@ -1496,33 +2104,45 @@
               : null;
             const dot = source ? mapPoint(source) : null;
             if (!dot) continue;
-            const isPlayer = Number(car.index) === Number(playerCarIndex);
-            trackMapCtx.fillStyle = isPlayer ? "#ff5b3d" : "#80a6ff";
-            trackMapCtx.beginPath();
-            trackMapCtx.arc(dot.x, dot.y, isPlayer ? 4.5 : 3, 0, Math.PI * 2);
-            trackMapCtx.fill();
+            const carIndex = Number(car.index);
+            drawMapCarDot(
+              trackMapCtx,
+              dot.x,
+              dot.y,
+              carIndex === Number(playerCarIndex),
+              teamColorForCarIndex(teamColorByIdx, carIndex)
+            );
           }
         } else if (Array.isArray(cars) && cars.length > 0) {
-          for (const car of cars) {
+          for (let i = 0; i < cars.length; i += 1) {
+            const car = cars[i];
             if (!Number.isFinite(Number(car.x)) || !Number.isFinite(Number(car.z))) continue;
             const dot = mapPoint(car);
+            const carIndex = Number.isFinite(Number(car.index)) ? Number(car.index) : i;
             const isPlayer =
-              position &&
-              Math.abs(Number(car.x) - Number(position.x || 0)) < 0.2 &&
-              Math.abs(Number(car.z) - Number(position.z || 0)) < 0.2;
-            trackMapCtx.fillStyle = isPlayer ? "#ff5b3d" : "#80a6ff";
-            trackMapCtx.beginPath();
-            trackMapCtx.arc(dot.x, dot.y, isPlayer ? 4.5 : 3, 0, Math.PI * 2);
-            trackMapCtx.fill();
+              carIndex === Number(playerCarIndex) ||
+              (position &&
+                Math.abs(Number(car.x) - Number(position.x || 0)) < 0.2 &&
+                Math.abs(Number(car.z) - Number(position.z || 0)) < 0.2);
+            drawMapCarDot(
+              trackMapCtx,
+              dot.x,
+              dot.y,
+              isPlayer,
+              teamColorForCarIndex(teamColorByIdx, carIndex)
+            );
           }
         }
 
         if (position && Number.isFinite(Number(position.x)) && Number.isFinite(Number(position.z))) {
           const me = mapPoint(position);
-          trackMapCtx.fillStyle = "#ff5b3d";
-          trackMapCtx.beginPath();
-          trackMapCtx.arc(me.x, me.y, 5.5, 0, Math.PI * 2);
-          trackMapCtx.fill();
+          drawMapCarDot(
+            trackMapCtx,
+            me.x,
+            me.y,
+            true,
+            teamColorForCarIndex(teamColorByIdx, playerCarIndex)
+          );
         }
 
         trackMapCtx.restore();
@@ -1736,6 +2356,53 @@
         return id;
       }
 
+      function buildTeamColorByCarIndex(participants) {
+        const map = new Map();
+        if (!Array.isArray(participants)) return map;
+        for (const entry of participants) {
+          const idx = Number(entry.vehicle_idx);
+          if (!Number.isFinite(idx)) continue;
+          const teamId = normalizeTeamId(entry.team_id);
+          map.set(idx, TEAM_COLORS[teamId] || "#6b7280");
+        }
+        return map;
+      }
+
+      function teamColorForCarIndex(teamColorByIdx, carIndex) {
+        return teamColorByIdx.get(Number(carIndex)) || "#6b7280";
+      }
+
+      function getMapDotRadii(config) {
+        const dots = config?.map_dots || {};
+        const player = Number(dots.player_radius);
+        const other = Number(dots.other_radius);
+        if (Number.isFinite(player) && Number.isFinite(other)) {
+          return { player, other };
+        }
+        // Fallback: scale Melbourne-tuned defaults by image width.
+        const refW = 1008;
+        const imgW = Number(config?.image_width) || refW;
+        const scale = Math.min(1.25, Math.max(0.22, imgW / refW));
+        return {
+          player: Number.isFinite(player) ? player : MAP_DOT_RADIUS_PLAYER * scale,
+          other: Number.isFinite(other) ? other : MAP_DOT_RADIUS_OTHER * scale,
+        };
+      }
+
+      function drawMapCarDot(ctx, x, y, isPlayer, teamColor, radii = null) {
+        const r = radii || { player: MAP_DOT_RADIUS_PLAYER, other: MAP_DOT_RADIUS_OTHER };
+        const radius = isPlayer ? r.player : r.other;
+        ctx.save();
+        ctx.fillStyle = teamColor;
+        ctx.strokeStyle = isPlayer ? "#ffffff" : "rgba(255,255,255,0.85)";
+        ctx.lineWidth = isPlayer ? Math.max(1, radius * 0.18) : Math.max(0.75, radius * 0.17);
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
       function driverCodeFromName(name) {
         const clean = String(name || "")
           .trim()
@@ -1843,6 +2510,53 @@
           .join("");
       }
 
+      const MOCK_MELBOURNE_TRACK_LENGTH_M = 5276;
+      const MOCK_MELBOURNE_LAP_START_M = Math.round(MOCK_MELBOURNE_TRACK_LENGTH_M * 0.138);
+
+      function getSelectedMockTrack() {
+        const slug = String(mockTrackSelect.value || "").trim().toLowerCase();
+        return mockTrackCatalog.find((t) => t.track_slug === slug) || null;
+      }
+
+      function applyMockTrackSelection(track) {
+        if (!track) return;
+        mockTrackSlug = track.track_slug;
+        mockTrackName = track.track_name || track.track_slug;
+        mockLapTimeMs = Number(track.demo_lap_time_ms) || 90000;
+        mockTrackLengthM = Number(track.track_length_m) || mockTrackLengthM;
+      }
+
+      async function initMockTrackList() {
+        try {
+          const response = await fetch("http://localhost:8000/track-map-configs");
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          const payload = await response.json();
+          mockTrackCatalog = Array.isArray(payload.tracks) ? payload.tracks : [];
+          mockTrackSelect.innerHTML = "";
+          if (!mockTrackCatalog.length) {
+            mockTrackSelect.innerHTML = '<option value="">No tracks configured</option>';
+            mockDataBtn.disabled = true;
+            return;
+          }
+          for (const track of mockTrackCatalog) {
+            const option = document.createElement("option");
+            option.value = track.track_slug;
+            option.textContent = track.calibrated
+              ? track.track_name || track.track_slug
+              : `${track.track_name || track.track_slug} (uncalibrated)`;
+            mockTrackSelect.appendChild(option);
+          }
+          const melbourne = mockTrackCatalog.find((t) => t.track_slug === "melbourne");
+          mockTrackSelect.value = melbourne ? "melbourne" : mockTrackCatalog[0].track_slug;
+          applyMockTrackSelection(getSelectedMockTrack());
+          mockDataBtn.disabled = false;
+        } catch (error) {
+          mockTrackSelect.innerHTML = '<option value="">Tracks unavailable</option>';
+          mockDataBtn.disabled = true;
+          setDbToolStatus(`Could not load track list: ${error.message}`, "err");
+        }
+      }
+
       function buildMockTowerData() {
         // [name, team_id, visual compound, delta_ms] — 16 soft, 17 medium, 18 hard, 7 inter, 8 wet
         const mockGrid = [
@@ -1881,8 +2595,8 @@
           delta_to_car_in_front_ms: idx === 0 ? 0 : Math.max(0, row[3] - mockGrid[idx - 1][3]),
           current_lap_num: 4,
           pit_status: 0,
-          lap_distance_m: 1200 + idx * 8,
-          total_distance_m: 18000 + idx * 40,
+          lap_distance_m: MOCK_MELBOURNE_LAP_START_M + idx * 18,
+          total_distance_m: MOCK_MELBOURNE_LAP_START_M + 12000 + idx * 40,
           result_status: 2,
         }));
         const cars_compounds = mockGrid.map((row, idx) => ({
@@ -1936,7 +2650,7 @@
           sector_3_ms: 20891,
           current_lap_num: 12,
           current_sector: 2,
-          lap_distance_m: 1840.0,
+          lap_distance_m: 728,
           total_distance_m: 24850.0,
         },
         fuel: {
@@ -1947,6 +2661,8 @@
         battery: {
           ers_store_pct: 0.68,
           ers_deploy_mode: 3,
+          engine_power_ice_w: 450000,
+          engine_power_mguk_w: 120000,
           ers_harvested_mguk: 1.2,
           ers_harvested_mguh: 0.35,
           ers_deployed_this_lap: 2.1,
@@ -1960,47 +2676,181 @@
           regulations_2026: true,
         },
         session: {
-          track_name: "Monza",
-          track_length_m: 5793,
-          track_id: 11,
-          total_laps: 50,
+          track_name: "Melbourne",
+          track_length_m: MOCK_MELBOURNE_TRACK_LENGTH_M,
+          track_id: 0,
+          total_laps: 58,
           session_type: 15,
         },
         participants: MOCK_TOWER.participants,
         cars_compounds: MOCK_TOWER.cars_compounds,
-        position: { x: 12.4, z: -48.2 },
+        position: { x: -86.218, z: 491.851 },
         player_car_index: 0,
         track_map: {
           frozen: false,
-          points: [
-            { x: 0, z: 0 },
-            { x: 18, z: -12 },
-            { x: 42, z: -28 },
-            { x: 68, z: -22 },
-            { x: 92, z: 4 },
-            { x: 88, z: 36 },
-            { x: 54, z: 58 },
-            { x: 18, z: 52 },
-            { x: -8, z: 28 },
-            { x: -4, z: 4 },
-            { x: 0, z: 0 },
-          ],
+          points: [],
         },
-        cars: [
-          { index: 0, x: 12.4, z: -48.2 },
-          { index: 1, x: 8.1, z: -52.0 },
-          { index: 2, x: 16.8, z: -44.5 },
-        ],
+        cars: [],
         cars_progress: MOCK_TOWER.cars_progress,
+        car_setup: {
+          front_wing: 8,
+          rear_wing: 9,
+          next_front_wing: 7,
+          on_throttle: 65,
+          off_throttle: 50,
+          brake_bias: 54,
+          brake_pressure: 95,
+          engine_braking: 80,
+          front_camber: -3.0,
+          rear_camber: -1.5,
+          front_toe: 0.05,
+          rear_toe: 0.12,
+          front_suspension: 8,
+          rear_suspension: 8,
+          front_anti_roll_bar: 5,
+          rear_anti_roll_bar: 6,
+          front_ride_height: 4,
+          rear_ride_height: 5,
+          tyre_pressure_fl: 23.2,
+          tyre_pressure_fr: 23.2,
+          tyre_pressure_rl: 22.8,
+          tyre_pressure_rr: 22.8,
+          fuel_load: 110.0,
+          ballast: 0,
+        },
       };
 
-      function loadMockTelemetry() {
+      function getMockStartFinishProgress() {
+        return Number(loadedTrackMapConfig?.start_finish?.progress ?? 0.138);
+      }
+
+      function waitForMockMapAssets(slug, trackName, timeoutMs = 15000) {
+        const displayName = trackName || slug;
+        return new Promise((resolve, reject) => {
+          const started = performance.now();
+          const tick = () => {
+            ensureTrackModelLoaded(displayName);
+            ensureTrackMapConfigLoaded(displayName);
+            const modelReady =
+              trackModelResolutionComplete &&
+              loadedTrackModelSlug === slug &&
+              loadedTrackModel &&
+              Array.isArray(loadedTrackModel.points) &&
+              loadedTrackModel.points.length > 0;
+            const mapReady =
+              trackMapConfigResolutionComplete &&
+              loadedTrackMapConfigSlug === slug &&
+              loadedTrackMapImage &&
+              loadedTrackMapConfig &&
+              Array.isArray(loadedTrackMapConfig.pixel_path) &&
+              loadedTrackMapConfig.pixel_path.length > 0;
+            if (modelReady && mapReady) {
+              resolve();
+              return;
+            }
+            if (performance.now() - started > timeoutMs) {
+              reject(new Error(`Timed out waiting for ${displayName} map assets`));
+              return;
+            }
+            setTimeout(tick, 50);
+          };
+          tick();
+        });
+      }
+
+      function buildAnimatedMockTelemetry(elapsedMs) {
+        const trackLen =
+          Number(loadedTrackModel?.track_length_m) ||
+          Number(loadedTrackMapConfig?.track_length_m) ||
+          mockTrackLengthM;
+        const sfProgress = getMockStartFinishProgress();
+        const lapTimeMs = mockLapTimeMs || 90000;
+        const lapPhase = (elapsedMs % lapTimeMs) / lapTimeMs;
+        const leaderDistance = (sfProgress * trackLen + lapPhase * trackLen) % trackLen;
+        const pathProgress = leaderDistance / trackLen;
+
+        const cars_progress = MOCK_TOWER.cars_progress.map((car, idx) => ({
+          ...car,
+          lap_distance_m: (leaderDistance + idx * 35) % trackLen,
+        }));
+
+        let position = { ...MOCK_TELEMETRY.position };
+        if (loadedTrackModel?.points?.length) {
+          const pt = getPointByProgressFromModel(loadedTrackModel.points, pathProgress);
+          if (pt) position = { x: pt.x, z: pt.z };
+        }
+
+        return {
+          ...MOCK_TELEMETRY,
+          speed: 180 + Math.round(110 * (0.5 + 0.5 * Math.sin(lapPhase * Math.PI * 2))),
+          throttle: Math.max(0, Math.min(1, 0.55 + 0.4 * Math.sin(lapPhase * Math.PI * 2))),
+          brake: lapPhase > 0.72 && lapPhase < 0.78 ? 0.88 : 0,
+          lap: {
+            ...MOCK_TELEMETRY.lap,
+            current_ms: Math.round(lapPhase * lapTimeMs),
+            lap_distance_m: leaderDistance,
+          },
+          session: {
+            ...MOCK_TELEMETRY.session,
+            track_name: mockTrackName,
+            track_length_m: trackLen,
+          },
+          position,
+          cars: [],
+          cars_progress,
+        };
+      }
+
+      function mockAnimationFrame(timestamp) {
+        if (!mockPreviewActive) return;
+        if (mockAnimStartMs == null) mockAnimStartMs = timestamp;
+        const elapsed = timestamp - mockAnimStartMs;
+        render(buildAnimatedMockTelemetry(elapsed));
+        mockAnimRafId = requestAnimationFrame(mockAnimationFrame);
+      }
+
+      function stopMockAnimation() {
+        cancelAnimationFrame(mockAnimRafId);
+        mockAnimRafId = 0;
+        mockAnimStartMs = null;
+      }
+
+      async function loadMockTelemetry() {
+        const track = getSelectedMockTrack();
+        if (!track) {
+          setDbToolStatus("Select a track first.", "err");
+          return;
+        }
+        applyMockTrackSelection(track);
+        // Prefer length from catalog; refine after assets load.
+        mockTrackLengthM = Number(track.track_length_m) || mockTrackLengthM;
+
         mockPreviewActive = true;
-        render(MOCK_TELEMETRY);
-        statusEl.textContent = "Mock preview — refresh page to return to live data";
+        stopMockAnimation();
+        statusEl.textContent = `Mock preview — loading ${mockTrackName} map...`;
         statusEl.classList.remove("waiting", "error");
+        setDbToolStatus(`Loading ${mockTrackName} map assets for mock preview...`, null);
+        try {
+          await waitForMockMapAssets(mockTrackSlug, mockTrackName);
+          mockTrackLengthM =
+            Number(loadedTrackModel?.track_length_m) ||
+            Number(loadedTrackMapConfig?.track_length_m) ||
+            mockTrackLengthM;
+          if (Number(loadedTrackMapConfig?.demo_lap_time_ms) > 0) {
+            mockLapTimeMs = Number(loadedTrackMapConfig.demo_lap_time_ms);
+          }
+        } catch (error) {
+          mockPreviewActive = false;
+          statusEl.textContent = "Mock preview failed — is the backend running?";
+          statusEl.classList.add("error");
+          setDbToolStatus(error.message, "err");
+          return;
+        }
+        mockAnimStartMs = null;
+        mockAnimRafId = requestAnimationFrame(mockAnimationFrame);
+        statusEl.textContent = `Mock preview (${mockTrackName}) — refresh page to return to live data`;
         statusEl.classList.add("live");
-        setDbToolStatus("Mock telemetry loaded (soft tyres, mixed temps).", "ok");
+        setDbToolStatus(`Mock telemetry running (${mockTrackName} lap replay).`, "ok");
       }
 
       function render(data) {
@@ -2027,6 +2877,7 @@
         const brakesTemp = Array.isArray(tyres.brakes_temp) ? tyres.brakes_temp : [0, 0, 0, 0];
         const tyreDetail = data.tyre_data || {};
         ensureTrackModelLoaded(session.track_name);
+        ensureTrackMapConfigLoaded(session.track_name);
 
         speedEl.textContent = String(Math.round(speed));
         throttleFillEl.style.width = `${throttle * 100}%`;
@@ -2044,11 +2895,18 @@
         batteryFillEl.style.width = `${batteryPct * 100}%`;
         batteryTextEl.textContent = `${Math.round(batteryPct * 100)}%`;
 
-        const ersDeployLabels = ["Off", "Medium", "Hot Lap", "Overtake"];
+        const ersDeployLabels = ["Off", "Medium", "Hot Lap", "Boost"];
         const deployMode = Number(battery.ers_deploy_mode ?? 0);
         ersDeployModeEl.textContent = ersDeployLabels[deployMode] ?? `Mode ${deployMode}`;
 
         if (battery.regulations_2026) {
+          const formatPowerKw = (watts) => {
+            const kw = Number(watts || 0) / 1000;
+            return kw >= 100 ? `${Math.round(kw)} kW` : `${kw.toFixed(1)} kW`;
+          };
+          enginePowerIceEl.textContent = formatPowerKw(battery.engine_power_ice_w);
+          enginePowerMgukEl.textContent = formatPowerKw(battery.engine_power_mguk_w);
+
           if (battery.overtake_active) {
             overtakeStatusEl.textContent = "Active";
           } else if (battery.overtake_available) {
@@ -2075,6 +2933,8 @@
             ersHarvestLimitEl.textContent = "—";
           }
         } else {
+          enginePowerIceEl.textContent = "—";
+          enginePowerMgukEl.textContent = "—";
           overtakeStatusEl.textContent = "—";
           activeAeroStatusEl.textContent = "—";
           ersHarvestLimitEl.textContent = "—";
@@ -2088,12 +2948,17 @@
           engineTemp: Number(data.engine_temp || tyres.engine_temp || 0),
           carDamage: data.car_damage || {},
         });
+        updateCarSetupPanel(data.car_setup);
         updateTimingTower(data);
         trackNameEl.textContent = String(session.track_name || "Unknown");
         trackLengthEl.textContent = `${Math.round(Number(session.track_length_m || 0))} m`;
         const pts = trackMap.points || [];
         const hasLiveOutline = pts.length >= 2 || mapFrozen;
-        if (loadedTrackModel) {
+        if (loadedTrackMapConfig && loadedTrackMapImage) {
+          mapStatusEl.textContent = loadedTrackMapConfig.calibrated
+            ? "Using AC track map"
+            : "AC map loaded — open calibrator to align";
+        } else if (loadedTrackModel) {
           mapStatusEl.textContent = "Using saved track model";
         } else if (mapFrozen) {
           mapStatusEl.textContent = "Locked circuit map";
@@ -2117,7 +2982,8 @@
           session.track_name,
           carsProgress,
           Number(session.track_length_m || 0),
-          playerCarIndex
+          playerCarIndex,
+          Array.isArray(data.participants) ? data.participants : []
         );
 
         if (gearValue === 0) gearEl.textContent = "N";
@@ -2328,8 +3194,15 @@
         callDbEndpoint("/api/db/test-delete");
       });
       mockDataBtn.addEventListener("click", loadMockTelemetry);
+      mockTrackSelect.addEventListener("change", () => {
+        applyMockTrackSelection(getSelectedMockTrack());
+        if (mockPreviewActive) {
+          loadMockTelemetry();
+        }
+      });
 
       setInterval(refreshUdpDiagnostics, 3000);
+      initMockTrackList();
       connect();
     </script>
   </body>

@@ -20,6 +20,6 @@ if (Test-Path (Join-Path $Analytics "package.json")) {
     }
 }
 
-Write-Host "=== FRONTEND :5173  ( / = Live, /analytics/ = dashboard ) ===" -ForegroundColor Green
+Write-Host "=== FRONTEND :5173  ( / = Classic, /pitwall/ = Pit wall, /analytics/ = dashboard ) ===" -ForegroundColor Green
 Set-Location -LiteralPath $Frontend
 python -m http.server 5173

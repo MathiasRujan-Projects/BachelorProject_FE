@@ -1,4 +1,10 @@
-import type { SeriesResponse, SessionListItem, SummaryResponse } from "../types";
+import type {
+  CorpusMlReadiness,
+  SeriesResponse,
+  SessionListItem,
+  SessionMlReadiness,
+  SummaryResponse,
+} from "../types";
 
 /**
  * FastAPI runs on :8000. Vite dev uses proxy (relative URLs).
@@ -53,4 +59,26 @@ export async function fetchSummary(sessionUid: string, vehicleIdx = -1): Promise
     apiUrl(`/session/${encodeURIComponent(sessionUid)}/summary?vehicle_idx=${vehicleIdx}`),
   );
   return parseJson<SummaryResponse>(res);
+}
+
+export async function fetchSessionMlReadiness(
+  sessionUid: string,
+  vehicleIdx = -1,
+): Promise<SessionMlReadiness> {
+  const res = await fetch(
+    apiUrl(`/session/${encodeURIComponent(sessionUid)}/ml-readiness?vehicle_idx=${vehicleIdx}`),
+  );
+  return parseJson<SessionMlReadiness>(res);
+}
+
+export async function fetchCorpusMlReadiness(limit = 100): Promise<CorpusMlReadiness> {
+  const res = await fetch(apiUrl(`/ml-readiness?limit=${limit}`));
+  return parseJson<CorpusMlReadiness>(res);
+}
+
+export async function deleteSession(sessionUid: string): Promise<{ ok: boolean; deleted: number; session_uid: string }> {
+  const res = await fetch(apiUrl(`/sessions/${encodeURIComponent(sessionUid)}`), {
+    method: "DELETE",
+  });
+  return parseJson(res);
 }

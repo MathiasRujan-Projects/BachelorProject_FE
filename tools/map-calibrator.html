@@ -1,0 +1,1323 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Track Map Calibrator</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: "Segoe UI", system-ui, sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #0b1018;
+        color: #e8edf7;
+      }
+      header {
+        padding: 16px 20px;
+        border-bottom: 1px solid #243049;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        align-items: center;
+      }
+      header h1 {
+        margin: 0;
+        font-size: 1.1rem;
+        font-weight: 600;
+      }
+      main {
+        display: grid;
+        grid-template-columns: 340px 1fr;
+        min-height: calc(100vh - 88px);
+      }
+      aside {
+        padding: 16px;
+        border-right: 1px solid #243049;
+        overflow: auto;
+        max-height: calc(100vh - 88px);
+      }
+      .panel {
+        background: #121926;
+        border: 1px solid #2a3346;
+        border-radius: 10px;
+        padding: 14px;
+        margin-bottom: 14px;
+      }
+      label {
+        display: block;
+        font-size: 0.82rem;
+        color: #a9b4ca;
+        margin: 10px 0 4px;
+      }
+      .hint {
+        margin: 8px 0 0;
+        font-size: 0.76rem;
+        color: #7f8aa3;
+        line-height: 1.35;
+      }
+      input[type="range"] {
+        width: 100%;
+      }
+      input[type="text"],
+      select,
+      input[type="number"] {
+        width: 100%;
+        background: #0d1420;
+        border: 1px solid #2d3a55;
+        color: #f4f7ff;
+        border-radius: 8px;
+        padding: 8px 10px;
+      }
+      input[type="number"].field-num {
+        width: 88px;
+        flex: 0 0 88px;
+        padding: 6px 8px;
+        font-size: 0.84rem;
+      }
+      .field-row {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        margin-bottom: 4px;
+      }
+      .field-row input[type="range"] {
+        flex: 1;
+        margin: 0;
+      }
+      .value {
+        font-size: 0.78rem;
+        color: #7f8aa3;
+      }
+      button {
+        border: 1px solid #2d3a55;
+        background: #182138;
+        color: #f4f7ff;
+        border-radius: 8px;
+        padding: 8px 12px;
+        font-size: 0.82rem;
+        cursor: pointer;
+      }
+      button:hover {
+        background: #212d4a;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .stage-wrap {
+        padding: 16px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        min-height: calc(100vh - 88px);
+      }
+      .viewport-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        margin-bottom: 10px;
+      }
+      .viewport-toolbar span {
+        font-size: 0.8rem;
+        color: #9ea7b8;
+        margin-left: auto;
+      }
+      .viewport {
+        flex: 1;
+        min-height: 420px;
+        border: 1px solid #2a3346;
+        border-radius: 10px;
+        background: #05080d;
+        overflow: hidden;
+        position: relative;
+        cursor: grab;
+      }
+      .viewport.panning {
+        cursor: grabbing;
+      }
+      .viewport.dragging-point {
+        cursor: crosshair;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+      pre {
+        margin: 0;
+        max-height: 160px;
+        overflow: auto;
+        font-size: 0.72rem;
+        background: #0a0f16;
+        border-radius: 8px;
+        padding: 10px;
+        white-space: pre-wrap;
+        word-break: break-all;
+      }
+      .status {
+        font-size: 0.82rem;
+        color: #9ea7b8;
+      }
+      .status.ok {
+        color: #7dffb0;
+      }
+      .status.err {
+        color: #ff8f8f;
+      }
+      @media (max-width: 960px) {
+        main {
+          grid-template-columns: 1fr;
+        }
+        aside {
+          border-right: none;
+          border-bottom: 1px solid #243049;
+          max-height: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <strong>F1 Telemetry</strong>
+      <nav style="display: flex; gap: 12px; margin-left: auto">
+        <a href="/" style="color: #9ea7b8; text-decoration: none; font-size: 0.88rem">Live</a>
+        <a href="/analytics/" style="color: #9ea7b8; text-decoration: none; font-size: 0.88rem">Analytics</a>
+        <a href="map-testing.html" style="color: #9ea7b8; text-decoration: none; font-size: 0.88rem">Map testing</a>
+        <a href="map-calibrator.html" style="color: #e8edf7; text-decoration: none; font-size: 0.88rem">Calibrator</a>
+      </nav>
+      <h1 style="width: 100%; margin: 8px 0 0">Track Map Calibrator</h1>
+      <span class="status" id="status" style="width: 100%">Load a track to begin.</span>
+    </header>
+    <main>
+      <aside>
+        <div class="panel">
+          <label for="trackSlug">Track slug</label>
+          <input id="trackSlug" type="text" value="melbourne" />
+          <div class="actions" style="margin-top: 12px">
+            <button type="button" id="loadBtn">Load track</button>
+            <button type="button" id="resetBtn">Reset global transform</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <strong style="font-size: 0.88rem">Global transform</strong>
+          <p class="hint">Rough alignment first — rotation, scale, offsets.</p>
+          <label for="scaleInput">Scale</label>
+          <div class="field-row">
+            <input id="scale" type="range" min="0.05" max="5" step="0.01" value="1" />
+            <input id="scaleInput" class="field-num" type="number" min="0.05" max="5" step="0.01" value="1" />
+          </div>
+          <label for="rotationInput">Rotation (deg)</label>
+          <div class="field-row">
+            <input id="rotation" type="range" min="-360" max="360" step="0.1" value="0" />
+            <input id="rotationInput" class="field-num" type="number" min="-360" max="360" step="0.1" value="0" />
+          </div>
+          <label for="offsetXInput">Offset X</label>
+          <div class="field-row">
+            <input id="offsetX" type="range" min="-2000" max="2000" step="1" value="0" />
+            <input id="offsetXInput" class="field-num" type="number" min="-2000" max="2000" step="1" value="0" />
+          </div>
+          <label for="offsetZInput">Offset Z</label>
+          <div class="field-row">
+            <input id="offsetZ" type="range" min="-2000" max="2000" step="1" value="0" />
+            <input id="offsetZInput" class="field-num" type="number" min="-2000" max="2000" step="1" value="0" />
+          </div>
+          <label><input id="mirrorX" type="checkbox" /> Mirror X</label>
+          <label><input id="showTrace" type="checkbox" checked /> Show lap trace</label>
+        </div>
+
+        <div class="panel">
+          <strong style="font-size: 0.88rem">Manual anchor points</strong>
+          <p class="hint">
+            After global alignment, enable anchors and drag yellow handles onto the track centerline.
+            Click-drag on empty space to box-select multiple anchors, then drag any selected one to move them together.
+            Rebuild densifies spacing while keeping your existing warp — drag a few at 15 m, then rebuild at 9 m.
+          </p>
+          <label><input id="enableAnchors" type="checkbox" /> Enable draggable anchors</label>
+          <label>Anchor spacing (m) <span class="value" id="spacingVal">3</span></label>
+          <input id="anchorSpacing" type="range" min="3" max="100" step="1" value="3" />
+          <div class="actions" style="margin-top: 10px">
+            <button type="button" id="rebuildAnchorsBtn">Rebuild anchors</button>
+            <button type="button" id="clearAnchorsBtn">Clear anchor drag</button>
+          </div>
+          <p class="hint" id="anchorCount">Anchors: 0</p>
+        </div>
+
+        <div class="panel">
+          <strong style="font-size: 0.88rem">Start / finish line</strong>
+          <p class="hint">Enter F1 world coordinates from your recording to find the nearest anchor.</p>
+          <label for="sfCoordX">F1 X</label>
+          <input id="sfCoordX" type="number" step="0.001" placeholder="422.634" />
+          <label for="sfCoordZ">F1 Z</label>
+          <input id="sfCoordZ" type="number" step="0.001" placeholder="802.103" />
+          <div class="actions" style="margin-top: 10px">
+            <button type="button" id="findAnchorBtn">Find anchor</button>
+            <button type="button" id="setStartFinishBtn">Set as start/finish</button>
+          </div>
+          <p class="hint" id="sfMatchInfo">No anchor selected.</p>
+          <p class="hint" id="sfCurrentInfo">Start/finish: not set</p>
+        </div>
+
+        <div class="panel actions">
+          <button type="button" id="exportBtn">Download config JSON</button>
+          <button type="button" id="saveBtn">Save to backend</button>
+        </div>
+
+        <div class="panel">
+          <label>Exported config preview</label>
+          <pre id="preview"></pre>
+        </div>
+      </aside>
+
+      <div class="stage-wrap">
+        <div class="viewport-toolbar">
+          <button type="button" id="zoomInBtn">Zoom in</button>
+          <button type="button" id="zoomOutBtn">Zoom out</button>
+          <button type="button" id="zoomResetBtn">Reset view</button>
+          <span id="zoomLabel">100%</span>
+        </div>
+        <div class="viewport" id="viewport">
+          <canvas id="canvas"></canvas>
+        </div>
+        <p class="hint" style="margin: 10px 0 0">
+          Scroll wheel to zoom · Shift + drag or middle-click drag to pan · Drag yellow anchors when enabled · Click-drag empty space to multi-select
+        </p>
+      </div>
+    </main>
+
+    <script>
+      const API = "http://localhost:8000";
+      const canvas = document.getElementById("canvas");
+      const ctx = canvas.getContext("2d");
+      const viewport = document.getElementById("viewport");
+      const statusEl = document.getElementById("status");
+      const previewEl = document.getElementById("preview");
+      const anchorCountEl = document.getElementById("anchorCount");
+      const zoomLabelEl = document.getElementById("zoomLabel");
+
+      const controls = {
+        trackSlug: document.getElementById("trackSlug"),
+        scale: document.getElementById("scale"),
+        scaleInput: document.getElementById("scaleInput"),
+        rotation: document.getElementById("rotation"),
+        rotationInput: document.getElementById("rotationInput"),
+        offsetX: document.getElementById("offsetX"),
+        offsetXInput: document.getElementById("offsetXInput"),
+        offsetZ: document.getElementById("offsetZ"),
+        offsetZInput: document.getElementById("offsetZInput"),
+        mirrorX: document.getElementById("mirrorX"),
+        showTrace: document.getElementById("showTrace"),
+        enableAnchors: document.getElementById("enableAnchors"),
+        anchorSpacing: document.getElementById("anchorSpacing"),
+      };
+
+      let config = null;
+      let mapImage = null;
+      let tracePoints = [];
+      let trackLengthM = 5000;
+      let anchors = [];
+      let anchorSpacingM = 3;
+
+      let viewScale = 1;
+      let viewPanX = 0;
+      let viewPanY = 0;
+      let imageW = 1008;
+      let imageH = 1193;
+
+      let panning = false;
+      let panStart = null;
+      let draggingAnchorIndex = -1;
+      let dragOrigin = null;
+      let dragStartPositions = null;
+      let selectedAnchorIndex = -1;
+      let selectedAnchorIndices = new Set();
+      let marquee = null;
+      let startFinish = null;
+
+      function setSelectedAnchors(indices, primaryIndex = -1) {
+        selectedAnchorIndices = new Set(indices);
+        if (primaryIndex >= 0 && selectedAnchorIndices.has(primaryIndex)) {
+          selectedAnchorIndex = primaryIndex;
+        } else if (selectedAnchorIndices.size > 0) {
+          selectedAnchorIndex = [...selectedAnchorIndices][0];
+        } else {
+          selectedAnchorIndex = -1;
+        }
+      }
+
+      function clearSelectedAnchors() {
+        selectedAnchorIndices = new Set();
+        selectedAnchorIndex = -1;
+      }
+
+      function normalizeRect(a, b) {
+        return {
+          left: Math.min(a.x, b.x),
+          right: Math.max(a.x, b.x),
+          top: Math.min(a.y, b.y),
+          bottom: Math.max(a.y, b.y),
+        };
+      }
+
+      function anchorsInImageRect(rect) {
+        const hits = [];
+        for (let i = 0; i < anchors.length; i += 1) {
+          const a = anchors[i];
+          if (a.px >= rect.left && a.px <= rect.right && a.py >= rect.top && a.py <= rect.bottom) {
+            hits.push(i);
+          }
+        }
+        return hits;
+      }
+
+      function setStatus(text, kind) {
+        statusEl.textContent = text;
+        statusEl.classList.remove("ok", "err");
+        if (kind) statusEl.classList.add(kind);
+      }
+
+      function clamp(v, min, max) {
+        return Math.max(min, Math.min(max, v));
+      }
+
+      function getMapPixelScale(cfg) {
+        const ini = cfg.map_ini || {};
+        const refW = Number(ini.WIDTH) || Number(cfg.image_width) || 1;
+        const imgW = Number(cfg.image_width) || refW;
+        return imgW / refW;
+      }
+
+      function similarityToAffine(scale, rotDeg, tx, tz) {
+        const rad = (Number(rotDeg) * Math.PI) / 180;
+        const c = Math.cos(rad);
+        const s = Math.sin(rad);
+        return {
+          a: scale * c,
+          b: -scale * s,
+          c: scale * s,
+          d: scale * c,
+          tx: Number(tx),
+          tz: Number(tz),
+        };
+      }
+
+      function affineToSimilarity(m) {
+        const a = Number(m.a || 1);
+        const b = Number(m.b || 0);
+        const c = Number(m.c || 0);
+        const scale = Math.sqrt(a * a + c * c) || 1;
+        const rotDeg = (Math.atan2(c, a) * 180) / Math.PI;
+        return {
+          scale,
+          rotDeg,
+          tx: Number(m.tx || 0),
+          tz: Number(m.tz || 0),
+        };
+      }
+
+      function f1ToAc(x, z, m) {
+        return {
+          x: m.a * x + m.b * z + m.tx,
+          z: m.c * x + m.d * z + m.tz,
+        };
+      }
+
+      function acToPixel(acX, acZ, ini, pixelScale) {
+        return {
+          x: (acX + ini.X_OFFSET) * ini.SCALE_FACTOR * pixelScale + ini.MARGIN * pixelScale,
+          y: (acZ + ini.Z_OFFSET) * ini.SCALE_FACTOR * pixelScale + ini.MARGIN * pixelScale,
+        };
+      }
+
+      function f1ToPixel(x, z, cfg) {
+        const ac = f1ToAc(x, z, cfg.f1_to_ac);
+        const px = acToPixel(ac.x, ac.z, cfg.map_ini, getMapPixelScale(cfg));
+        if (cfg.mirror_x) {
+          px.x = Number(cfg.image_width || imageW) - px.x;
+        }
+        return px;
+      }
+
+      function buildBasePixelPath(points, cfg) {
+        return points.map((p) => {
+          const px = f1ToPixel(Number(p.x), Number(p.z), cfg);
+          return {
+            progress: Number(p.progress),
+            px: px.x,
+            py: px.y,
+          };
+        });
+      }
+
+      function getTracePointAtProgress(progress) {
+        if (!tracePoints.length) return null;
+        const p = clamp(progress, 0, 1);
+        let prev = tracePoints[0];
+        for (let i = 1; i < tracePoints.length; i += 1) {
+          const curr = tracePoints[i];
+          if (Number(curr.progress) >= p) {
+            const a = Number(prev.progress);
+            const b = Number(curr.progress);
+            const t = b > a ? (p - a) / (b - a) : 0;
+            return {
+              progress: p,
+              x: Number(prev.x) + (Number(curr.x) - Number(prev.x)) * t,
+              z: Number(prev.z) + (Number(curr.z) - Number(prev.z)) * t,
+            };
+          }
+          prev = curr;
+        }
+        const last = tracePoints[tracePoints.length - 1];
+        return { progress: p, x: Number(last.x), z: Number(last.z) };
+      }
+
+      function findNearestAnchorByF1Coords(f1x, f1z) {
+        if (!anchors.length) return -1;
+        let best = -1;
+        let bestDist = Infinity;
+        for (let i = 0; i < anchors.length; i += 1) {
+          const tp = getTracePointAtProgress(anchors[i].progress);
+          if (!tp) continue;
+          const d = Math.hypot(tp.x - f1x, tp.z - f1z);
+          if (d < bestDist) {
+            bestDist = d;
+            best = i;
+          }
+        }
+        return best;
+      }
+
+      function getPixelOnDisplayPath(displayPath, progress) {
+        return interpolatePathAtProgress(displayPath, progress);
+      }
+
+      function getTangentAngleOnPath(displayPath, progress) {
+        const delta = 0.002;
+        const p0 = getPixelOnDisplayPath(displayPath, (progress - delta + 1) % 1);
+        const p1 = getPixelOnDisplayPath(displayPath, (progress + delta) % 1);
+        if (!p0 || !p1) return 0;
+        return Math.atan2(p1.py - p0.py, p1.px - p0.px);
+      }
+
+      function drawCheckeredStartLine(x, y, tangentAngle) {
+        const cols = 2;
+        const rows = 6;
+        const cell = 4;
+        const w = cols * cell;
+        const h = rows * cell;
+        const offset = 10 / viewScale;
+        const nx = -Math.sin(tangentAngle);
+        const ny = Math.cos(tangentAngle);
+
+        ctx.save();
+        ctx.translate(x + nx * offset, y + ny * offset);
+        ctx.rotate(tangentAngle);
+        ctx.translate(-w / 2, -h / 2);
+        for (let r = 0; r < rows; r += 1) {
+          for (let c = 0; c < cols; c += 1) {
+            ctx.fillStyle = (r + c) % 2 === 0 ? "#ffffff" : "#101010";
+            ctx.fillRect(c * cell, r * cell, cell, cell);
+          }
+        }
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.2 / viewScale;
+        ctx.strokeRect(0, 0, w, h);
+        ctx.restore();
+      }
+
+      function updateStartFinishUi() {
+        const matchEl = document.getElementById("sfMatchInfo");
+        const currentEl = document.getElementById("sfCurrentInfo");
+        if (selectedAnchorIndices.size > 1) {
+          matchEl.textContent = `${selectedAnchorIndices.size} anchors selected. Drag any one to move them together.`;
+        } else if (selectedAnchorIndex >= 0 && anchors[selectedAnchorIndex]) {
+          const a = anchors[selectedAnchorIndex];
+          const tp = getTracePointAtProgress(a.progress);
+          matchEl.textContent = `Selected anchor #${selectedAnchorIndex} · progress ${Number(a.progress).toFixed(4)}${
+            tp ? ` · F1 (${tp.x.toFixed(3)}, ${tp.z.toFixed(3)})` : ""
+          }`;
+        } else {
+          matchEl.textContent = "No anchor selected.";
+        }
+        if (startFinish) {
+          currentEl.textContent = `Start/finish: progress ${Number(startFinish.progress).toFixed(4)} · F1 (${Number(startFinish.f1_x).toFixed(3)}, ${Number(startFinish.f1_z).toFixed(3)})`;
+        } else {
+          currentEl.textContent = "Start/finish: not set";
+        }
+      }
+
+      function buildStartFinishPayload(anchorIndex) {
+        const anchor = anchors[anchorIndex];
+        if (!anchor) return null;
+        const tp = getTracePointAtProgress(anchor.progress);
+        return {
+          progress: Math.round(anchor.progress * 1e6) / 1e6,
+          f1_x: tp ? Math.round(tp.x * 1000) / 1000 : null,
+          f1_z: tp ? Math.round(tp.z * 1000) / 1000 : null,
+          px: Math.round(anchor.px * 1000) / 1000,
+          py: Math.round(anchor.py * 1000) / 1000,
+          anchor_index: anchorIndex,
+        };
+      }
+
+      function interpolatePathAtProgress(path, progress) {
+        if (!path.length) return null;
+        const p = clamp(progress, 0, 1);
+        let prev = path[0];
+        for (let i = 1; i < path.length; i += 1) {
+          const curr = path[i];
+          if (Number(curr.progress) >= p) {
+            const a = Number(prev.progress);
+            const b = Number(curr.progress);
+            const t = b > a ? (p - a) / (b - a) : 0;
+            return {
+              px: Number(prev.px) + (Number(curr.px) - Number(prev.px)) * t,
+              py: Number(prev.py) + (Number(curr.py) - Number(prev.py)) * t,
+            };
+          }
+          prev = curr;
+        }
+        const last = path[path.length - 1];
+        return { px: Number(last.px), py: Number(last.py) };
+      }
+
+      function interpolateAnchorsAtProgress(progress, anchorList) {
+        const list = anchorList || anchors;
+        if (!list.length) return null;
+        const p = clamp(progress, 0, 1);
+        if (p <= list[0].progress) {
+          return { px: list[0].px, py: list[0].py };
+        }
+        const last = list[list.length - 1];
+        if (p >= last.progress) {
+          return { px: last.px, py: last.py };
+        }
+        for (let i = 1; i < list.length; i += 1) {
+          const b = list[i];
+          const a = list[i - 1];
+          if (Number(b.progress) >= p) {
+            const t =
+              (p - Number(a.progress)) / Math.max(1e-9, Number(b.progress) - Number(a.progress));
+            return {
+              px: a.px + (b.px - a.px) * t,
+              py: a.py + (b.py - a.py) * t,
+            };
+          }
+        }
+        return { px: last.px, py: last.py };
+      }
+
+      function buildWarpedPixelPath(basePath) {
+        if (!anchors.length || !controls.enableAnchors.checked) {
+          return basePath.map((p) => ({
+            progress: p.progress,
+            px: Math.round(p.px * 1000) / 1000,
+            py: Math.round(p.py * 1000) / 1000,
+          }));
+        }
+        return basePath.map((p) => {
+          const warped = interpolateAnchorsAtProgress(p.progress);
+          return {
+            progress: p.progress,
+            px: Math.round(warped.px * 1000) / 1000,
+            py: Math.round(warped.py * 1000) / 1000,
+          };
+        });
+      }
+
+      function getTransformValues() {
+        return {
+          scale: Number(controls.scaleInput.value),
+          rotDeg: Number(controls.rotationInput.value),
+          tx: Number(controls.offsetXInput.value),
+          tz: Number(controls.offsetZInput.value),
+        };
+      }
+
+      function setTransformValues({ scale, rotDeg, tx, tz }) {
+        controls.scale.value = String(scale);
+        controls.scaleInput.value = String(Number(scale.toFixed(4)));
+        controls.rotation.value = String(rotDeg);
+        controls.rotationInput.value = String(Number(rotDeg.toFixed(2)));
+        controls.offsetX.value = String(tx);
+        controls.offsetXInput.value = String(Math.round(tx));
+        controls.offsetZ.value = String(tz);
+        controls.offsetZInput.value = String(Math.round(tz));
+      }
+
+      function currentDraftConfig() {
+        if (!config) return null;
+        const t = getTransformValues();
+        const next = structuredClone(config);
+        next.f1_to_ac = similarityToAffine(t.scale, t.rotDeg, t.tx, t.tz);
+        next.mirror_x = controls.mirrorX.checked;
+        next.calibrated = true;
+        next.anchor_spacing_m = anchorSpacingM;
+        if (anchors.length > 0 && controls.enableAnchors.checked) {
+          next.anchor_points = anchors.map((a) => ({
+            progress: Math.round(a.progress * 1e6) / 1e6,
+            px: Math.round(a.px * 1000) / 1000,
+            py: Math.round(a.py * 1000) / 1000,
+          }));
+        }
+        if (tracePoints.length > 0) {
+          const basePath = buildBasePixelPath(tracePoints, next);
+          next.pixel_path = buildWarpedPixelPath(basePath);
+        }
+        if (startFinish) {
+          next.start_finish = { ...startFinish };
+        } else {
+          delete next.start_finish;
+        }
+        return next;
+      }
+
+      function rebuildAnchors(preserveDrag = false) {
+        const draft = currentDraftConfig();
+        if (!draft || tracePoints.length === 0) return;
+        const basePath = buildBasePixelPath(tracePoints, draft);
+        const previousAnchors = preserveDrag && anchors.length > 0 ? anchors.slice() : [];
+        const next = [];
+        let nextDist = 0;
+        for (let i = 0; i < basePath.length; i += 1) {
+          const dist = basePath[i].progress * trackLengthM;
+          if (next.length === 0 || dist >= nextDist - 1e-6) {
+            const basePx = basePath[i].px;
+            const basePy = basePath[i].py;
+            let px = basePx;
+            let py = basePy;
+            if (previousAnchors.length > 0) {
+              const warped = interpolateAnchorsAtProgress(basePath[i].progress, previousAnchors);
+              if (warped) {
+                px = warped.px;
+                py = warped.py;
+              }
+            }
+            next.push({
+              progress: basePath[i].progress,
+              base_px: basePx,
+              base_py: basePy,
+              px,
+              py,
+            });
+            nextDist += anchorSpacingM;
+          }
+        }
+        anchors = next;
+        anchorCountEl.textContent = `Anchors: ${anchors.length} (every ${anchorSpacingM} m)`;
+      }
+
+      function refreshAnchorBasesFromGlobalTransform() {
+        if (!anchors.length) return;
+        const draft = currentDraftConfig();
+        const basePath = buildBasePixelPath(tracePoints, draft);
+        for (const anchor of anchors) {
+          const base = interpolatePathAtProgress(basePath, anchor.progress);
+          if (!base) continue;
+          const dx = anchor.px - anchor.base_px;
+          const dy = anchor.py - anchor.base_py;
+          anchor.base_px = base.px;
+          anchor.base_py = base.py;
+          anchor.px = base.px + dx;
+          anchor.py = base.py + dy;
+        }
+      }
+
+      function syncControlsFromConfig() {
+        if (!config?.f1_to_ac) return;
+        const sim = affineToSimilarity(config.f1_to_ac);
+        setTransformValues(sim);
+        controls.mirrorX.checked = Boolean(config.mirror_x);
+
+        anchorSpacingM = Number(config.anchor_spacing_m || 3);
+        controls.anchorSpacing.value = String(anchorSpacingM);
+        document.getElementById("spacingVal").textContent = String(anchorSpacingM);
+
+        if (Array.isArray(config.anchor_points) && config.anchor_points.length > 0) {
+          anchors = config.anchor_points.map((a) => ({
+            progress: Number(a.progress),
+            px: Number(a.px),
+            py: Number(a.py),
+            base_px: Number(a.px),
+            base_py: Number(a.py),
+          }));
+          controls.enableAnchors.checked = true;
+          anchorCountEl.textContent = `Anchors: ${anchors.length} (every ${anchorSpacingM} m)`;
+        } else {
+          rebuildAnchors(false);
+        }
+
+        startFinish = config.start_finish ? { ...config.start_finish } : null;
+        const sfIndex =
+          startFinish && Number.isFinite(Number(startFinish.anchor_index))
+            ? Number(startFinish.anchor_index)
+            : -1;
+        if (sfIndex >= 0) {
+          setSelectedAnchors([sfIndex], sfIndex);
+        } else {
+          clearSelectedAnchors();
+        }
+        if (startFinish?.f1_x != null) {
+          document.getElementById("sfCoordX").value = String(startFinish.f1_x);
+        }
+        if (startFinish?.f1_z != null) {
+          document.getElementById("sfCoordZ").value = String(startFinish.f1_z);
+        }
+        updateStartFinishUi();
+      }
+
+      function fitViewToImage() {
+        const rect = viewport.getBoundingClientRect();
+        const pad = 24;
+        const scaleX = (rect.width - pad * 2) / imageW;
+        const scaleY = (rect.height - pad * 2) / imageH;
+        viewScale = clamp(Math.min(scaleX, scaleY), 0.05, 8);
+        viewPanX = (rect.width - imageW * viewScale) / 2;
+        viewPanY = (rect.height - imageH * viewScale) / 2;
+        zoomLabelEl.textContent = `${Math.round(viewScale * 100)}%`;
+      }
+
+      function resizeCanvas() {
+        const rect = viewport.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+        canvas.style.width = `${rect.width}px`;
+        canvas.style.height = `${rect.height}px`;
+        draw();
+      }
+
+      function canvasPosFromEvent(e) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: e.clientX - rect.left,
+          y: e.clientY - rect.top,
+        };
+      }
+
+      function imagePosFromCanvas(sx, sy) {
+        return {
+          x: (sx - viewPanX) / viewScale,
+          y: (sy - viewPanY) / viewScale,
+        };
+      }
+
+      function findAnchorAtImagePos(x, y) {
+        const hitRadius = clamp(12 / viewScale, 4, 20);
+        let best = -1;
+        let bestDist = hitRadius * hitRadius;
+        for (let i = 0; i < anchors.length; i += 1) {
+          const a = anchors[i];
+          const dx = a.px - x;
+          const dy = a.py - y;
+          const d2 = dx * dx + dy * dy;
+          if (d2 <= bestDist) {
+            bestDist = d2;
+            best = i;
+          }
+        }
+        return best;
+      }
+
+      function draw() {
+        if (!config || !mapImage) return;
+        imageW = Number(config.image_width || mapImage.width);
+        imageH = Number(config.image_height || mapImage.height);
+        const dpr = window.devicePixelRatio || 1;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.setTransform(viewScale * dpr, 0, 0, viewScale * dpr, viewPanX * dpr, viewPanY * dpr);
+        ctx.drawImage(mapImage, 0, 0, imageW, imageH);
+
+        const draft = currentDraftConfig();
+        if (!draft || tracePoints.length < 2) {
+          previewEl.textContent = draft ? JSON.stringify(draft, null, 2) : "";
+          return;
+        }
+
+        const basePath = buildBasePixelPath(tracePoints, draft);
+        const displayPath = controls.enableAnchors.checked
+          ? buildWarpedPixelPath(basePath)
+          : basePath;
+
+        if (startFinish && Number.isFinite(Number(startFinish.progress))) {
+          const sfPos = getPixelOnDisplayPath(displayPath, Number(startFinish.progress));
+          if (sfPos) {
+            const sfAngle = getTangentAngleOnPath(displayPath, Number(startFinish.progress));
+            drawCheckeredStartLine(sfPos.px, sfPos.py, sfAngle);
+          }
+        }
+
+        if (controls.showTrace.checked) {
+          const step = displayPath.length > 1200 ? 2 : 1;
+          ctx.strokeStyle = "rgba(255, 91, 61, 0.95)";
+          ctx.lineWidth = 2 / viewScale;
+          ctx.beginPath();
+          let started = false;
+          for (let i = 0; i < displayPath.length; i += step) {
+            const p = displayPath[i];
+            if (!started) {
+              ctx.moveTo(p.px, p.py);
+              started = true;
+            } else {
+              ctx.lineTo(p.px, p.py);
+            }
+          }
+          ctx.stroke();
+        }
+
+        if (controls.enableAnchors.checked && anchors.length > 0) {
+          for (let i = 0; i < anchors.length; i += 1) {
+            const a = anchors[i];
+            const isStartFinish =
+              startFinish &&
+              (i === Number(startFinish.anchor_index) ||
+                Math.abs(a.progress - Number(startFinish.progress)) < 1e-5);
+            const isSelected = selectedAnchorIndices.has(i);
+            const isDragging = i === draggingAnchorIndex;
+            let fill = "#ffd54a";
+            let stroke = "#ffffff";
+            if (isStartFinish) {
+              fill = "#7dffb0";
+              stroke = "#ffffff";
+            } else if (isSelected || isDragging) {
+              fill = "#ffffff";
+              stroke = "#ff5b3d";
+            }
+            const r = clamp((isStartFinish ? 7 : isSelected ? 6 : 5) / viewScale, 2, 10);
+            ctx.fillStyle = fill;
+            ctx.strokeStyle = stroke;
+            ctx.lineWidth = (isSelected || isDragging || isStartFinish ? 2.5 : 1.5) / viewScale;
+            ctx.beginPath();
+            ctx.arc(a.px, a.py, r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+        }
+
+        if (marquee) {
+          const rect = normalizeRect(marquee.start, marquee.current);
+          ctx.save();
+          ctx.fillStyle = "rgba(90, 160, 255, 0.18)";
+          ctx.strokeStyle = "rgba(140, 190, 255, 0.95)";
+          ctx.lineWidth = 1.5 / viewScale;
+          ctx.setLineDash([6 / viewScale, 4 / viewScale]);
+          ctx.fillRect(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top);
+          ctx.strokeRect(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top);
+          ctx.restore();
+        }
+
+        previewEl.textContent = JSON.stringify(draft, null, 2);
+        zoomLabelEl.textContent = `${Math.round(viewScale * 100)}%`;
+      }
+
+      function zoomAt(factor, centerX, centerY) {
+        const before = imagePosFromCanvas(centerX, centerY);
+        viewScale = clamp(viewScale * factor, 0.08, 10);
+        viewPanX = centerX - before.x * viewScale;
+        viewPanY = centerY - before.y * viewScale;
+        draw();
+      }
+
+      function bootstrapConfig(slug, model, imageW, imageH) {
+        const points = Array.isArray(model.points) ? model.points : [];
+        let minX = Infinity;
+        let maxX = -Infinity;
+        let minZ = Infinity;
+        let maxZ = -Infinity;
+        for (const p of points) {
+          const x = Number(p.x);
+          const z = Number(p.z);
+          if (!Number.isFinite(x) || !Number.isFinite(z)) continue;
+          minX = Math.min(minX, x);
+          maxX = Math.max(maxX, x);
+          minZ = Math.min(minZ, z);
+          maxZ = Math.max(maxZ, z);
+        }
+
+        let scale = 1;
+        let tx = 0;
+        let tz = 0;
+        if (Number.isFinite(minX) && Number.isFinite(maxX) && points.length > 0) {
+          const spanX = Math.max(maxX - minX, 1);
+          const spanZ = Math.max(maxZ - minZ, 1);
+          const pad = 0.08;
+          const usableW = imageW * (1 - 2 * pad);
+          const usableH = imageH * (1 - 2 * pad);
+          scale = Math.min(usableW / spanX, usableH / spanZ);
+          const mappedW = spanX * scale;
+          const mappedH = spanZ * scale;
+          tx = (imageW - mappedW) / 2 - scale * minX;
+          tz = (imageH - mappedH) / 2 - scale * minZ;
+        }
+
+        return {
+          track_slug: slug,
+          track_name: model.track_name || slug,
+          image_file: `${slug}.png`,
+          image_width: imageW,
+          image_height: imageH,
+          track_length_m: Number(model.track_length_m || 5000),
+          map_ini: {
+            WIDTH: imageW,
+            HEIGHT: imageH,
+            MARGIN: 0,
+            SCALE_FACTOR: 1,
+            X_OFFSET: 0,
+            Z_OFFSET: 0,
+          },
+          f1_to_ac: { a: scale, b: 0, c: 0, d: scale, tx, tz },
+          mirror_x: false,
+          calibrated: false,
+          demo_lap_time_ms: 90000,
+          anchor_spacing_m: 3,
+        };
+      }
+
+      async function loadTrack() {
+        const slug = controls.trackSlug.value.trim().toLowerCase();
+        if (!slug) {
+          setStatus("Enter a track slug.", "err");
+          return;
+        }
+        setStatus("Loading...", null);
+        try {
+          const [configRes, modelRes, imageRes] = await Promise.all([
+            fetch(`${API}/track-map-config/${slug}`),
+            fetch(`${API}/track-model/${slug}`),
+            fetch(`${API}/track-image/${slug}`),
+          ]);
+          if (!modelRes.ok) throw new Error(`Track model HTTP ${modelRes.status}`);
+          if (!imageRes.ok) throw new Error(`Track image HTTP ${imageRes.status}`);
+
+          const model = await modelRes.json();
+          const blob = await imageRes.blob();
+          mapImage = await createImageBitmap(blob);
+
+          const isNewConfig = configRes.status === 404;
+          if (configRes.ok) {
+            config = await configRes.json();
+          } else if (isNewConfig) {
+            config = bootstrapConfig(slug, model, mapImage.width, mapImage.height);
+          } else {
+            throw new Error(`Config HTTP ${configRes.status}`);
+          }
+
+          tracePoints = Array.isArray(model.points) ? model.points : [];
+          trackLengthM = Number(model.track_length_m || config.track_length_m || 5000);
+          config.image_width = Number(config.image_width || mapImage.width);
+          config.image_height = Number(config.image_height || mapImage.height);
+
+          syncControlsFromConfig();
+          fitViewToImage();
+          resizeCanvas();
+          setStatus(
+            isNewConfig
+              ? `No saved config for ${config.track_name || slug} — started fresh from capture. Align, then Save to backend.`
+              : `Loaded ${config.track_name || slug}. Align with sliders, then drag anchor points for fine tuning.`,
+            "ok"
+          );
+        } catch (error) {
+          setStatus(`Load failed: ${error.message}`, "err");
+        }
+      }
+
+      function resetTransform() {
+        setTransformValues({ scale: 1, rotDeg: 0, tx: 0, tz: 0 });
+        controls.mirrorX.checked = false;
+        refreshAnchorBasesFromGlobalTransform();
+        draw();
+      }
+
+      function downloadConfig() {
+        const exported = currentDraftConfig();
+        if (!exported) return;
+        const blob = new Blob([JSON.stringify(exported, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `${exported.track_slug || "track"}-map-config.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        setStatus("Config downloaded.", "ok");
+      }
+
+      async function saveConfig() {
+        const exported = currentDraftConfig();
+        if (!exported) return;
+        const slug = exported.track_slug || controls.trackSlug.value.trim().toLowerCase();
+        try {
+          const response = await fetch(`${API}/track-map-config/${slug}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(exported),
+          });
+          const payload = await response.json();
+          if (!response.ok) throw new Error(payload.detail || response.statusText);
+          config = exported;
+          setStatus(`Saved to backend (${payload.path}).`, "ok");
+        } catch (error) {
+          setStatus(`Save failed: ${error.message}`, "err");
+        }
+      }
+
+      function bindTransformField(slider, number, onChange) {
+        function apply(value) {
+          if (!Number.isFinite(value)) return;
+          const min = Number(number.min);
+          const max = Number(number.max);
+          const clamped = clamp(value, min, max);
+          slider.value = String(clamped);
+          number.value =
+            number.step && Number(number.step) < 1
+              ? String(Number(clamped.toFixed(4)))
+              : String(Math.round(clamped));
+          if (onChange) onChange();
+          draw();
+        }
+
+        slider.addEventListener("input", () => apply(Number(slider.value)));
+        number.addEventListener("input", () => apply(Number(number.value)));
+        number.addEventListener("change", () => apply(Number(number.value)));
+      }
+
+      bindTransformField(controls.scale, controls.scaleInput, refreshAnchorBasesFromGlobalTransform);
+      bindTransformField(controls.rotation, controls.rotationInput, refreshAnchorBasesFromGlobalTransform);
+      bindTransformField(controls.offsetX, controls.offsetXInput, refreshAnchorBasesFromGlobalTransform);
+      bindTransformField(controls.offsetZ, controls.offsetZInput, refreshAnchorBasesFromGlobalTransform);
+      controls.mirrorX.addEventListener("change", () => {
+        refreshAnchorBasesFromGlobalTransform();
+        draw();
+      });
+      controls.showTrace.addEventListener("change", draw);
+      controls.enableAnchors.addEventListener("change", draw);
+
+      controls.anchorSpacing.addEventListener("input", () => {
+        anchorSpacingM = Number(controls.anchorSpacing.value);
+        document.getElementById("spacingVal").textContent = String(anchorSpacingM);
+      });
+      controls.anchorSpacing.addEventListener("change", () => {
+        anchorSpacingM = Number(controls.anchorSpacing.value);
+        document.getElementById("spacingVal").textContent = String(anchorSpacingM);
+        if (anchors.length > 0 && controls.enableAnchors.checked) {
+          rebuildAnchors(true);
+          draw();
+        }
+      });
+      document.getElementById("rebuildAnchorsBtn").addEventListener("click", () => {
+        rebuildAnchors(true);
+        clearSelectedAnchors();
+        updateStartFinishUi();
+        draw();
+      });
+      document.getElementById("clearAnchorsBtn").addEventListener("click", () => {
+        for (const anchor of anchors) {
+          anchor.px = anchor.base_px;
+          anchor.py = anchor.base_py;
+        }
+        draw();
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && (selectedAnchorIndices.size > 0 || marquee)) {
+          marquee = null;
+          clearSelectedAnchors();
+          updateStartFinishUi();
+          draw();
+        }
+      });
+
+      document.getElementById("findAnchorBtn").addEventListener("click", () => {
+        const f1x = Number(document.getElementById("sfCoordX").value);
+        const f1z = Number(document.getElementById("sfCoordZ").value);
+        if (!Number.isFinite(f1x) || !Number.isFinite(f1z)) {
+          setStatus("Enter valid F1 X and Z coordinates.", "err");
+          return;
+        }
+        if (!anchors.length) {
+          setStatus("Enable anchors and rebuild first.", "err");
+          return;
+        }
+        selectedAnchorIndex = findNearestAnchorByF1Coords(f1x, f1z);
+        if (selectedAnchorIndex < 0) {
+          setStatus("No anchor found.", "err");
+          return;
+        }
+        setSelectedAnchors([selectedAnchorIndex], selectedAnchorIndex);
+        const anchor = anchors[selectedAnchorIndex];
+        const tp = getTracePointAtProgress(anchor.progress);
+        const dist = tp ? Math.hypot(tp.x - f1x, tp.z - f1z) : 0;
+        updateStartFinishUi();
+        draw();
+        setStatus(
+          `Selected anchor #${selectedAnchorIndex} (${dist.toFixed(1)} m from entered coords).`,
+          "ok"
+        );
+      });
+
+      document.getElementById("setStartFinishBtn").addEventListener("click", () => {
+        if (selectedAnchorIndex < 0 || !anchors[selectedAnchorIndex]) {
+          setStatus("Find an anchor first using F1 coordinates.", "err");
+          return;
+        }
+        startFinish = buildStartFinishPayload(selectedAnchorIndex);
+        updateStartFinishUi();
+        draw();
+        setStatus("Start/finish line set. Save to backend to persist.", "ok");
+      });
+
+      document.getElementById("zoomInBtn").addEventListener("click", () => {
+        const rect = canvas.getBoundingClientRect();
+        zoomAt(1.2, rect.width / 2, rect.height / 2);
+      });
+      document.getElementById("zoomOutBtn").addEventListener("click", () => {
+        const rect = canvas.getBoundingClientRect();
+        zoomAt(1 / 1.2, rect.width / 2, rect.height / 2);
+      });
+      document.getElementById("zoomResetBtn").addEventListener("click", () => {
+        fitViewToImage();
+        draw();
+      });
+
+      viewport.addEventListener(
+        "wheel",
+        (e) => {
+          e.preventDefault();
+          const pos = canvasPosFromEvent(e);
+          zoomAt(e.deltaY < 0 ? 1.12 : 1 / 1.12, pos.x, pos.y);
+        },
+        { passive: false }
+      );
+
+      viewport.addEventListener("pointerdown", (e) => {
+        const pos = canvasPosFromEvent(e);
+        const imagePos = imagePosFromCanvas(pos.x, pos.y);
+
+        if (controls.enableAnchors.checked && e.button === 0) {
+          const hit = findAnchorAtImagePos(imagePos.x, imagePos.y);
+          if (hit >= 0) {
+            if (e.shiftKey || e.ctrlKey || e.metaKey) {
+              const next = new Set(selectedAnchorIndices);
+              if (next.has(hit)) next.delete(hit);
+              else next.add(hit);
+              setSelectedAnchors(next, hit);
+            } else if (!selectedAnchorIndices.has(hit)) {
+              setSelectedAnchors([hit], hit);
+            } else {
+              selectedAnchorIndex = hit;
+            }
+            draggingAnchorIndex = hit;
+            dragOrigin = { x: imagePos.x, y: imagePos.y };
+            dragStartPositions = [...selectedAnchorIndices].map((i) => ({
+              index: i,
+              px: anchors[i].px,
+              py: anchors[i].py,
+            }));
+            updateStartFinishUi();
+            viewport.classList.add("dragging-point");
+            viewport.setPointerCapture(e.pointerId);
+            draw();
+            return;
+          }
+
+          // Empty space: start marquee box-select (unless Shift = pan)
+          if (!e.shiftKey) {
+            marquee = {
+              start: { x: imagePos.x, y: imagePos.y },
+              current: { x: imagePos.x, y: imagePos.y },
+            };
+            viewport.setPointerCapture(e.pointerId);
+            draw();
+            return;
+          }
+        }
+
+        if (e.button === 1 || (e.button === 0 && e.shiftKey)) {
+          panning = true;
+          panStart = { x: e.clientX, y: e.clientY, panX: viewPanX, panY: viewPanY };
+          viewport.classList.add("panning");
+          viewport.setPointerCapture(e.pointerId);
+        }
+      });
+
+      viewport.addEventListener("pointermove", (e) => {
+        if (draggingAnchorIndex >= 0 && dragOrigin && dragStartPositions) {
+          const pos = canvasPosFromEvent(e);
+          const imagePos = imagePosFromCanvas(pos.x, pos.y);
+          const dx = imagePos.x - dragOrigin.x;
+          const dy = imagePos.y - dragOrigin.y;
+          for (const start of dragStartPositions) {
+            const anchor = anchors[start.index];
+            if (!anchor) continue;
+            anchor.px = clamp(start.px + dx, 0, imageW);
+            anchor.py = clamp(start.py + dy, 0, imageH);
+          }
+          draw();
+          return;
+        }
+        if (marquee) {
+          const pos = canvasPosFromEvent(e);
+          const imagePos = imagePosFromCanvas(pos.x, pos.y);
+          marquee.current = { x: imagePos.x, y: imagePos.y };
+          const rect = normalizeRect(marquee.start, marquee.current);
+          setSelectedAnchors(anchorsInImageRect(rect));
+          updateStartFinishUi();
+          draw();
+          return;
+        }
+        if (panning && panStart) {
+          viewPanX = panStart.panX + (e.clientX - panStart.x);
+          viewPanY = panStart.panY + (e.clientY - panStart.y);
+          draw();
+        }
+      });
+
+      function endPointer(e) {
+        if (marquee) {
+          const rect = normalizeRect(marquee.start, marquee.current);
+          const width = rect.right - rect.left;
+          const height = rect.bottom - rect.top;
+          const minSize = 4 / viewScale;
+          if (width < minSize && height < minSize) {
+            clearSelectedAnchors();
+          } else {
+            setSelectedAnchors(anchorsInImageRect(rect));
+          }
+          marquee = null;
+          updateStartFinishUi();
+          draw();
+        }
+        draggingAnchorIndex = -1;
+        dragOrigin = null;
+        dragStartPositions = null;
+        panning = false;
+        panStart = null;
+        viewport.classList.remove("panning", "dragging-point");
+        try {
+          viewport.releasePointerCapture(e.pointerId);
+        } catch (_) {
+          /* ignore */
+        }
+      }
+
+      viewport.addEventListener("pointerup", endPointer);
+      viewport.addEventListener("pointercancel", endPointer);
+
+      window.addEventListener("resize", resizeCanvas);
+
+      document.getElementById("loadBtn").addEventListener("click", loadTrack);
+      document.getElementById("resetBtn").addEventListener("click", resetTransform);
+      document.getElementById("exportBtn").addEventListener("click", downloadConfig);
+      document.getElementById("saveBtn").addEventListener("click", saveConfig);
+
+      loadTrack();
+    </script>
+  </body>
+</html>

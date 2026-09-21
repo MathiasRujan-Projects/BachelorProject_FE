@@ -14,10 +14,12 @@ import {
 } from "recharts";
 import { useSessionAnalytics, useSessionList } from "../hooks/useSessionAnalytics";
 import type { SummaryResponse, TSPoint } from "../types";
-import { formatLapTimeMs, weatherLabel } from "../util/format";
+import { formatLapTimeMs, sessionListLabel } from "../util/format";
 import { filterByTimeWindow, pitStopMarkers, timeWindowForLap, uniqueLapsDescending } from "../util/lapFilter";
 import { ThrottleBrakeChart } from "./ThrottleBrakeChart";
 import { TrackMap } from "./TrackMap";
+import { ViewNav } from "./ViewNav";
+import { WeatherSummary } from "./WeatherSummary";
 
 function buildLapTimePerLap(race: TSPoint[]) {
   const m = new Map<number, number>();
@@ -97,8 +99,10 @@ export function AnalyticsDashboard() {
       <aside className="analytics-sidebar">
         <div>
           <h1>Session analytics</h1>
-          <p className="muted">Post-session charts from MySQL telemetry.</p>
+          <p className="muted">Post-session charts from stored telemetry.</p>
         </div>
+
+        <ViewNav current="charts" />
 
         <div>
           <label className="muted" htmlFor="sess">
@@ -117,7 +121,7 @@ export function AnalyticsDashboard() {
             <option value="">— Select —</option>
             {sessions.map((s) => (
               <option key={s.session_uid} value={s.session_uid}>
-                {s.session_uid.slice(0, 12)}… ({s.sample_count} pts)
+                {sessionListLabel(s)}
               </option>
             ))}
           </select>
@@ -222,10 +226,7 @@ export function AnalyticsDashboard() {
                   <div className="k">Laps (max seen)</div>
                   <div className="v">{data.summary.max_lap_number_seen}</div>
                 </div>
-                <div className="summary-tile">
-                  <div className="k">Weather</div>
-                  <div className="v">{weatherLabel(data.summary.weather)}</div>
-                </div>
+                <WeatherSummary weather={data.summary.weather} timeline={data.summary.weather_timeline} />
                 <div className="summary-tile">
                   <div className="k">Track / Air °C</div>
                   <div className="v">

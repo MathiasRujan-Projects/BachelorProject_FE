@@ -1,0 +1,283 @@
+<div style="position:relative;width:100%;height:100vh;min-height:680px;overflow:hidden;font-family:'JetBrains Mono',monospace;color:#e8eaed;background-color:#0a0b0d;background-image:repeating-linear-gradient(45deg,rgba(255,255,255,0.020) 0px,rgba(255,255,255,0.020) 1px,transparent 1px,transparent 5px),repeating-linear-gradient(-45deg,rgba(255,255,255,0.020) 0px,rgba(255,255,255,0.020) 1px,transparent 1px,transparent 5px),repeating-linear-gradient(45deg,rgba(0,0,0,0.28) 0px,rgba(0,0,0,0.28) 5px,transparent 5px,transparent 10px),repeating-linear-gradient(-45deg,rgba(0,0,0,0.28) 0px,rgba(0,0,0,0.28) 5px,transparent 5px,transparent 10px);">
+
+  <!-- top pulsing flag strip -->
+  <div style="position:absolute;top:0;left:0;right:0;height:4px;z-index:40;background:{{glow}};box-shadow:0 0 14px 2px {{glow}},0 0 30px 4px {{glow}};animation:stripglow 1.8s ease-in-out infinite;"></div>
+
+  <!-- 4-edge glow border -->
+  <div style="position:absolute;inset:0;z-index:39;pointer-events:none;box-shadow:inset 0 0 0 1.5px {{glow}},inset 0 0 60px -14px {{glow}};animation:flagpulse 2.4s ease-in-out infinite;"></div>
+
+  <div style="position:relative;z-index:1;display:grid;grid-template-rows:54px 1fr;height:100%;">
+
+    <!-- ===================== TOP BAR ===================== -->
+    <header style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 18px;border-bottom:1px solid #1c2026;background:linear-gradient(180deg,rgba(20,22,25,0.6),rgba(8,9,10,0.6));">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <div style="width:34px;height:34px;border:1px solid #ff1e2d;display:flex;align-items:center;justify-content:center;background:repeating-linear-gradient(45deg,#16181b 0 4px,#0e0f11 4px 8px);box-shadow:0 0 12px -4px #ff1e2d;">
+          <div style="width:16px;height:16px;background:#ff1e2d;transform:rotate(45deg);"></div>
+        </div>
+        <div>
+          <div style="font-family:'Chakra Petch',sans-serif;font-weight:700;font-size:14px;letter-spacing:2px;line-height:1;">{{ teamName }}</div>
+          <div style="font-size:9px;letter-spacing:3px;color:#565b61;margin-top:3px;">PIT WALL · STRATEGY</div>
+        </div>
+      </div>
+      <div style="text-align:center;">
+        <div style="font-family:'Chakra Petch',sans-serif;font-weight:600;font-size:16px;letter-spacing:3px;white-space:nowrap;">{{ raceName }}</div>
+        <div style="display:flex;align-items:center;justify-content:center;gap:8px;margin-top:3px;">
+          <span style="width:8px;height:8px;border-radius:50%;background:{{glow}};box-shadow:0 0 8px 1px {{glow}};"></span>
+          <span style="font-size:9px;letter-spacing:3px;color:#9aa0a7;">{{ flagLabel }}</span>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:flex-end;gap:18px;">
+        <div style="text-align:right;">
+          <div style="font-size:9px;letter-spacing:3px;color:#565b61;">{{ sessionLabel }}</div>
+          <div style="font-family:'Chakra Petch',sans-serif;font-weight:700;font-size:22px;letter-spacing:2px;line-height:1;margin-top:2px;">{{ clock }}</div>
+        </div>
+        <div style="text-align:right;padding-left:16px;border-left:1px solid #1c2026;">
+          <div style="font-size:9px;letter-spacing:3px;color:#565b61;">LAP</div>
+          <div style="font-family:'Chakra Petch',sans-serif;font-weight:700;font-size:22px;letter-spacing:1px;line-height:1;margin-top:2px;">{{ lap }}</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ===================== MAIN GRID ===================== -->
+    <div style="display:grid;grid-template-columns:316px 1fr 336px;min-height:0;">
+
+      <!-- ===================== LEFT TELEMETRY ===================== -->
+      <section style="border-right:1px solid #1c2026;padding:14px 14px 10px;display:flex;flex-direction:column;gap:12px;min-height:0;overflow:auto;background:rgba(9,10,12,0.45);">
+        <div style="font-family:'Chakra Petch',sans-serif;font-size:10px;letter-spacing:3px;color:#6b7077;">CAR {{ playerNum }} · TELEMETRY</div>
+
+        <!-- speed + gear -->
+        <div style="display:flex;align-items:flex-end;gap:14px;">
+          <div style="flex:1;">
+            <div style="font-size:9px;letter-spacing:2px;color:#565b61;">SPEED · KM/H</div>
+            <div style="font-family:'Chakra Petch',sans-serif;font-weight:700;font-size:58px;line-height:0.9;letter-spacing:1px;font-variant-numeric:tabular-nums;">{{ speed }}</div>
+          </div>
+          <div style="text-align:center;">
+            <div style="font-size:9px;letter-spacing:2px;color:#565b61;">GEAR</div>
+            <div style="font-family:'Chakra Petch',sans-serif;font-weight:700;font-size:52px;line-height:0.9;color:#ff1e2d;text-shadow:0 0 18px rgba(255,30,45,0.4);">{{ gear }}</div>
+          </div>
+        </div>
+
+        <!-- rpm bar -->
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:9px;letter-spacing:2px;color:#565b61;margin-bottom:4px;"><span>RPM</span><span>{{ rpm }}%</span></div>
+          <div style="height:8px;background:#15171a;border:1px solid #23272d;position:relative;overflow:hidden;">
+            <div style="position:absolute;left:0;top:0;bottom:0;width:{{rpmPct}};background:linear-gradient(90deg,#18d35a,#ffd23f 70%,#ff1e2d);"></div>
+          </div>
+        </div>
+
+        <!-- throttle / brake / steering -->
+        <div style="display:grid;grid-template-columns:46px 46px 1fr;gap:12px;align-items:end;">
+          <!-- throttle -->
+          <div style="text-align:center;">
+            <div style="height:128px;background:#15171a;border:1px solid #23272d;position:relative;overflow:hidden;">
+              <div style="position:absolute;left:0;right:0;bottom:0;height:{{throttlePct}};background:linear-gradient(0deg,#0f8a3c,#18d35a);box-shadow:0 0 14px -2px #18d35a;"></div>
+            </div>
+            <div style="font-size:9px;letter-spacing:1px;color:#18d35a;margin-top:5px;">THR</div>
+            <div style="font-size:11px;font-weight:700;">{{ throttle }}</div>
+          </div>
+          <!-- brake -->
+          <div style="text-align:center;">
+            <div style="height:128px;background:#15171a;border:1px solid #23272d;position:relative;overflow:hidden;">
+              <div style="position:absolute;left:0;right:0;bottom:0;height:{{brakePct}};background:linear-gradient(0deg,#9e0f1a,#ff1e2d);box-shadow:0 0 14px -2px #ff1e2d;"></div>
+            </div>
+            <div style="font-size:9px;letter-spacing:1px;color:#ff1e2d;margin-top:5px;">BRK</div>
+            <div style="font-size:11px;font-weight:700;">{{ brake }}</div>
+          </div>
+          <!-- steering -->
+          <div style="text-align:center;">
+            <svg viewBox="0 0 170 100" style="width:100%;height:auto;">
+              <path d="M15 88 A70 70 0 0 1 155 88" fill="none" stroke="#23272d" stroke-width="10" stroke-linecap="round"></path>
+              <path d="M15 88 A70 70 0 0 1 155 88" fill="none" stroke="#2a2f36" stroke-width="2"></path>
+              <line x1="85" y1="88" x2="85" y2="26" stroke="#ff1e2d" stroke-width="4" stroke-linecap="round" transform="{{ steerTransform }}" style="filter:drop-shadow(0 0 4px rgba(255,30,45,0.6));"></line>
+              <circle cx="85" cy="88" r="6" fill="#ff1e2d"></circle>
+            </svg>
+            <div style="font-size:9px;letter-spacing:1px;color:#565b61;margin-top:1px;">STEER {{ steerDeg }}°</div>
+          </div>
+        </div>
+
+        <!-- DRS -->
+        <div>
+          <sc-if value="{{ drs }}" hint-placeholder-val="{{ false }}">
+            <div style="display:flex;align-items:center;justify-content:center;gap:10px;padding:8px;background:rgba(24,211,90,0.12);border:1px solid #18d35a;animation:drsblink 0.9s ease-in-out infinite;">
+              <span style="font-family:'Chakra Petch',sans-serif;font-weight:700;letter-spacing:4px;color:#18d35a;font-size:15px;">DRS ACTIVE</span>
+            </div>
+          </sc-if>
+          <sc-if value="{{ drsOff }}" hint-placeholder-val="{{ true }}">
+            <div style="display:flex;align-items:center;justify-content:center;gap:10px;padding:8px;background:#111316;border:1px solid #23272d;">
+              <span style="font-family:'Chakra Petch',sans-serif;font-weight:600;letter-spacing:4px;color:#565b61;font-size:15px;">DRS INACTIVE</span>
+            </div>
+          </sc-if>
+        </div>
+
+        <!-- tyre mini diagram -->
+        <div style="border-top:1px solid #1c2026;padding-top:10px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+            <span style="font-family:'Chakra Petch',sans-serif;font-size:10px;letter-spacing:3px;color:#6b7077;">TYRES</span>
+            <span style="display:flex;align-items:center;gap:6px;">
+              <span style="width:20px;height:20px;border-radius:50%;background:{{ compColor }};display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#0a0b0d;">{{ compLetter }}</span>
+              <span style="font-size:10px;letter-spacing:2px;color:#9aa0a7;">{{ compName }}</span>
+              <span style="font-size:10px;color:#565b61;">{{ stintAge }}L</span>
+            </span>
+          </div>
+          <svg viewBox="0 0 170 132" style="width:100%;height:120px;">
+            <!-- chassis -->
+            <rect x="74" y="20" width="22" height="92" rx="9" fill="#16181b" stroke="#2a2f36" stroke-width="1.5"></rect>
+            <polygon points="85,8 78,24 92,24" fill="#16181b" stroke="#2a2f36" stroke-width="1.5"></polygon>
+            <rect x="46" y="36" width="78" height="6" fill="#23272d"></rect>
+            <rect x="46" y="92" width="78" height="6" fill="#23272d"></rect>
+            <sc-for list="{{ tyres }}" as="t" hint-placeholder-count="4">
+              <rect x="{{ t.x }}" y="{{ t.y }}" width="20" height="30" rx="3" fill="{{ t.color }}" opacity="0.9"></rect>
+              <rect x="{{ t.x }}" y="{{ t.y }}" width="20" height="30" rx="3" fill="none" stroke="#0a0b0d" stroke-width="1"></rect>
+              <text x="{{ t.tx }}" y="{{ t.ty }}" text-anchor="middle" font-family="JetBrains Mono" font-size="11" font-weight="700" fill="#0a0b0d">{{ t.temp }}</text>
+              <text x="{{ t.lx }}" y="{{ t.ly }}" text-anchor="middle" font-family="JetBrains Mono" font-size="8" fill="#6b7077">{{ t.pos }}</text>
+            </sc-for>
+          </svg>
+        </div>
+      </section>
+
+      <!-- ===================== CENTER ===================== -->
+      <section style="display:grid;grid-template-rows:minmax(0,1fr) 248px;min-height:0;">
+
+        <!-- track map -->
+        <div style="position:relative;border-bottom:1px solid #1c2026;padding:14px;min-height:0;overflow:hidden;">
+          <div style="position:absolute;top:14px;left:16px;font-family:'Chakra Petch',sans-serif;font-size:10px;letter-spacing:3px;color:#6b7077;z-index:2;">CIRCUIT · LIVE POSITIONS</div>
+          <svg viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;">
+            <path ref="{{ setPath }}" d="{{ trackD }}" fill="none" stroke="#1a1d22" stroke-width="34" stroke-linejoin="round"></path>
+            <path d="{{ trackD }}" fill="none" stroke="#0d0e10" stroke-width="26" stroke-linejoin="round"></path>
+            <path d="{{ trackD }}" fill="none" stroke="#2a2f36" stroke-width="1.5" stroke-dasharray="2 8"></path>
+            <!-- start/finish -->
+            <rect x="142" y="404" width="6" height="34" fill="#ffffff" opacity="0.8"></rect>
+            <sc-for list="{{ dots }}" as="d" hint-placeholder-count="20">
+              <circle cx="{{ d.x }}" cy="{{ d.y }}" r="{{ d.r }}" fill="{{ d.fill }}" stroke="{{ d.stroke }}" stroke-width="{{ d.sw }}" style="{{ d.glow }}"></circle>
+              <text x="{{ d.x }}" y="{{ d.ty }}" text-anchor="middle" font-family="Chakra Petch" font-size="11" font-weight="700" fill="{{ d.tcolor }}">{{ d.num }}</text>
+            </sc-for>
+          </svg>
+
+          <!-- floating leaderboard -->
+          <div style="position:absolute;left:16px;bottom:14px;width:218px;max-height:min(340px,calc(100% - 44px));background:rgba(8,9,11,0.88);border:1px solid #23272d;backdrop-filter:blur(4px);display:flex;flex-direction:column;box-shadow:0 8px 30px -8px #000;">
+            <div style="padding:7px 10px;border-bottom:1px solid #1c2026;font-family:'Chakra Petch',sans-serif;font-size:10px;letter-spacing:3px;color:#6b7077;">ORDER</div>
+            <div style="overflow:auto;">
+              <sc-for list="{{ board }}" as="r" hint-placeholder-count="20">
+                <div style="display:grid;grid-template-columns:22px 1fr auto 16px;align-items:center;gap:8px;padding:4px 10px;border-bottom:1px solid #13161a;background:{{ r.bg }};">
+                  <span style="font-size:11px;font-weight:700;color:{{ r.posColor }};">{{ r.pos }}</span>
+                  <span style="font-family:'Chakra Petch',sans-serif;font-size:12px;font-weight:600;letter-spacing:1px;color:{{ r.fg }};">{{ r.code }}</span>
+                  <span style="font-size:10px;color:#8a9098;font-variant-numeric:tabular-nums;">{{ r.gap }}</span>
+                  <span style="width:13px;height:13px;border-radius:50%;background:{{ r.compColor }};display:flex;align-items:center;justify-content:center;font-size:8px;font-weight:800;color:#0a0b0d;">{{ r.comp }}</span>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </div>
+
+        <!-- AI engineer chat -->
+        <div style="position:relative;display:flex;flex-direction:column;min-height:0;background:rgba(9,10,12,0.5);">
+          <div style="padding:9px 14px 6px;display:flex;align-items:center;justify-content:space-between;">
+            <span style="font-family:'Chakra Petch',sans-serif;font-size:10px;letter-spacing:3px;color:#6b7077;">RACE ENGINEER · TEAM RADIO</span>
+            <span style="display:flex;align-items:center;gap:6px;font-size:9px;letter-spacing:2px;color:#3f4348;"><span style="color:#ff8a00;font-size:11px;">◆</span> CLAUDE</span>
+          </div>
+          <div ref="{{ setChat }}" style="flex:1;overflow:auto;padding:4px 14px 8px;display:flex;flex-direction:column;gap:8px;min-height:0;">
+            <sc-for list="{{ messages }}" as="m" hint-placeholder-count="3">
+              <sc-if value="{{ m.isEng }}" hint-placeholder-val="{{ true }}">
+                <div style="align-self:flex-start;max-width:78%;">
+                  <div style="font-size:8px;letter-spacing:2px;color:#ff8a00;margin-bottom:2px;">⬤ ENGINEER</div>
+                  <div style="background:#15171a;border:1px solid #2a2f36;border-left:2px solid #ff8a00;padding:7px 11px;font-size:13px;letter-spacing:0.5px;line-height:1.45;">{{ m.text }}</div>
+                </div>
+              </sc-if>
+              <sc-if value="{{ m.isDriver }}" hint-placeholder-val="{{ false }}">
+                <div style="align-self:flex-end;max-width:78%;text-align:right;">
+                  <div style="font-size:8px;letter-spacing:2px;color:#ff1e2d;margin-bottom:2px;">DRIVER ⬤</div>
+                  <div style="background:rgba(255,30,45,0.10);border:1px solid #5a1218;border-right:2px solid #ff1e2d;padding:7px 11px;font-size:13px;letter-spacing:0.5px;line-height:1.45;text-align:left;">{{ m.text }}</div>
+                </div>
+              </sc-if>
+            </sc-for>
+          </div>
+          <div style="padding:8px 14px 12px;border-top:1px solid #1c2026;">
+            <div style="display:flex;align-items:center;gap:10px;background:#111316;border:1px solid #2a2f36;padding:6px 8px 6px 12px;">
+              <input value="{{ draft }}" oninput="{{ onDraft }}" onkeydown="{{ onKey }}" placeholder="Message your engineer…" style="flex:1;background:transparent;border:none;outline:none;color:#e8eaed;font-family:'JetBrains Mono',monospace;font-size:13px;letter-spacing:0.5px;">
+              <button onclick="{{ toggleMic }}" style="width:34px;height:34px;border:1px solid #2a2f36;background:{{ micBg }};display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none;">
+                <svg viewBox="0 0 24 24" width="16" height="16"><rect x="9" y="3" width="6" height="11" rx="3" fill="{{ micColor }}"></rect><rect x="11" y="16" width="2" height="4" fill="{{ micColor }}"></rect><rect x="7" y="20" width="10" height="2" rx="1" fill="{{ micColor }}"></rect></svg>
+              </button>
+              <button onclick="{{ sendMsg }}" style="height:34px;padding:0 16px;border:1px solid #ff1e2d;background:#ff1e2d;color:#0a0b0d;font-family:'Chakra Petch',sans-serif;font-weight:700;letter-spacing:2px;font-size:12px;cursor:pointer;flex:none;">SEND</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== RIGHT CAR STATUS ===================== -->
+      <section style="border-left:1px solid #1c2026;padding:14px;display:flex;flex-direction:column;gap:12px;min-height:0;overflow:auto;background:rgba(9,10,12,0.45);">
+        <div style="font-family:'Chakra Petch',sans-serif;font-size:10px;letter-spacing:3px;color:#6b7077;">CHASSIS · F1 2026</div>
+
+        <!-- car schematic -->
+        <div style="position:relative;background:radial-gradient(120% 80% at 50% 30%,#15181c,#0b0c0e);border:1px solid #1c2026;padding:8px;">
+          <svg viewBox="0 0 200 320" style="width:100%;height:auto;max-height:260px;display:block;">
+            <!-- floor / body -->
+            <rect x="62" y="60" width="76" height="210" rx="14" fill="{{ z.floor }}" opacity="0.16"></rect>
+            <rect x="62" y="60" width="76" height="210" rx="14" fill="none" stroke="{{ z.floor }}" stroke-width="1.5"></rect>
+            <!-- sidepods -->
+            <rect x="50" y="150" width="100" height="70" rx="10" fill="#16181b" stroke="#2a2f36" stroke-width="1"></rect>
+            <!-- cockpit -->
+            <rect x="86" y="108" width="28" height="70" rx="12" fill="#0e0f11" stroke="#3a4047" stroke-width="1"></rect>
+            <circle cx="100" cy="150" r="9" fill="none" stroke="#565b61" stroke-width="2"></circle>
+            <!-- nose -->
+            <polygon points="100,18 84,70 116,70" fill="#16181b" stroke="#2a2f36" stroke-width="1"></polygon>
+            <!-- front wing -->
+            <rect x="40" y="8" width="120" height="16" rx="3" fill="{{ z.fw }}" opacity="0.85"></rect>
+            <rect x="40" y="8" width="120" height="16" rx="3" fill="none" stroke="#0a0b0d" stroke-width="1"></rect>
+            <!-- rear wing -->
+            <rect x="46" y="296" width="108" height="16" rx="3" fill="{{ z.rw }}" opacity="0.85"></rect>
+            <rect x="46" y="296" width="108" height="16" rx="3" fill="none" stroke="#0a0b0d" stroke-width="1"></rect>
+            <!-- wheels (suspension) -->
+            <rect x="22" y="74" width="22" height="50" rx="5" fill="{{ z.fl }}"></rect>
+            <rect x="156" y="74" width="22" height="50" rx="5" fill="{{ z.fr }}"></rect>
+            <rect x="22" y="232" width="22" height="50" rx="5" fill="{{ z.rl }}"></rect>
+            <rect x="156" y="232" width="22" height="50" rx="5" fill="{{ z.rr }}"></rect>
+          </svg>
+          <!-- legend -->
+          <div style="display:flex;justify-content:center;gap:14px;margin-top:6px;font-size:8px;letter-spacing:1px;color:#8a9098;">
+            <span style="display:flex;align-items:center;gap:4px;"><span style="width:8px;height:8px;background:#18d35a;"></span>OK</span>
+            <span style="display:flex;align-items:center;gap:4px;"><span style="width:8px;height:8px;background:#ffd23f;"></span>WEAR</span>
+            <span style="display:flex;align-items:center;gap:4px;"><span style="width:8px;height:8px;background:#ff1e2d;"></span>DAMAGE</span>
+          </div>
+        </div>
+
+        <!-- damage readouts -->
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <sc-for list="{{ damage }}" as="d" hint-placeholder-count="4">
+            <div style="background:#111316;border:1px solid #1c2026;padding:6px 9px;display:flex;align-items:center;justify-content:space-between;">
+              <span style="font-size:9px;letter-spacing:1px;color:#8a9098;">{{ d.label }}</span>
+              <span style="font-size:11px;font-weight:700;color:{{ d.color }};">{{ d.status }}</span>
+            </div>
+          </sc-for>
+        </div>
+
+        <!-- ERS -->
+        <div style="border-top:1px solid #1c2026;padding-top:10px;">
+          <div style="display:flex;justify-content:space-between;font-size:9px;letter-spacing:2px;color:#565b61;margin-bottom:5px;"><span>ERS BATTERY</span><span style="color:#2e9bff;font-weight:700;">{{ ers }}%</span></div>
+          <div style="height:14px;background:#15171a;border:1px solid #23272d;position:relative;overflow:hidden;">
+            <div style="position:absolute;left:0;top:0;bottom:0;width:{{ ersPct }};background:linear-gradient(90deg,#1768b5,#2e9bff);box-shadow:0 0 12px -2px #2e9bff;"></div>
+          </div>
+        </div>
+
+        <!-- fuel -->
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:9px;letter-spacing:2px;color:#565b61;margin-bottom:5px;"><span>FUEL LOAD</span><span style="color:#e8eaed;font-weight:700;">{{ fuel }} KG</span></div>
+          <div style="height:14px;background:#15171a;border:1px solid #23272d;position:relative;overflow:hidden;">
+            <div style="position:absolute;left:0;top:0;bottom:0;width:{{ fuelPct }};background:linear-gradient(90deg,#5a5f66,#cfd3d8);"></div>
+          </div>
+          <div style="font-size:9px;color:#565b61;margin-top:4px;letter-spacing:1px;">{{ fuelLaps }} LAPS REMAINING · {{ fuelDelta }}/LAP</div>
+        </div>
+
+        <!-- engine mode -->
+        <div style="border-top:1px solid #1c2026;padding-top:10px;">
+          <div style="font-size:9px;letter-spacing:2px;color:#565b61;margin-bottom:7px;">ENGINE MODE</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">
+            <sc-for list="{{ modes }}" as="m" hint-placeholder-count="3">
+              <button onclick="{{ m.onClick }}" style="padding:9px 0;border:1px solid {{ m.border }};background:{{ m.bg }};color:{{ m.fg }};font-family:'Chakra Petch',sans-serif;font-weight:600;letter-spacing:1px;font-size:11px;cursor:pointer;">{{ m.name }}</button>
+            </sc-for>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</div>
