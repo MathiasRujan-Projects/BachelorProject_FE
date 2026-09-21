@@ -138,6 +138,47 @@
         color: var(--muted);
         line-height: 1.35;
       }
+      .setup-card {
+        padding: 16px 18px 18px;
+      }
+      .setup-card .side-title {
+        margin-bottom: 4px;
+      }
+      .setup-card .side-hint {
+        margin-bottom: 12px;
+      }
+      .setup-group {
+        margin: 0 0 12px;
+      }
+      .setup-group:last-child {
+        margin-bottom: 0;
+      }
+      .setup-group__title {
+        margin: 0 0 2px;
+        font-size: 0.68rem;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: #8b95a8;
+      }
+      .setup-card .kv {
+        padding: 2px 0;
+        font-size: 0.8rem;
+      }
+      .setup-card .kv.setup-live strong {
+        color: #ffb4a8;
+      }
+      .setup-card--main {
+        grid-column: 1 / -1;
+      }
+      .setup-card--main .setup-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px 20px;
+      }
+      .setup-card--main .setup-group {
+        margin: 0;
+      }
       .actions-vertical {
         display: flex;
         flex-direction: column;
@@ -1035,6 +1076,50 @@
           <div class="kv"><span class="muted">Active aero</span><strong id="activeAeroStatus">—</strong></div>
           <div class="kv"><span class="muted">Harvest limit / lap</span><strong id="ersHarvestLimit">—</strong></div>
         </article>
+        <article class="stat setup-card setup-card--main" aria-label="Session car setup">
+          <span class="label">Car setup</span>
+          <p class="side-hint" id="carSetupHint">Waiting for Car Setups packet…</p>
+          <div class="setup-grid">
+            <div class="setup-group">
+              <p class="setup-group__title">Aero</p>
+              <div class="kv setup-live"><span class="muted">Front wing</span><strong id="setupFrontWing">—</strong></div>
+              <div class="kv"><span class="muted">Rear wing</span><strong id="setupRearWing">—</strong></div>
+              <div class="kv setup-live"><span class="muted">Next pit wing</span><strong id="setupNextWing">—</strong></div>
+            </div>
+            <div class="setup-group">
+              <p class="setup-group__title">Differential</p>
+              <div class="kv setup-live"><span class="muted">On throttle</span><strong id="setupOnThrottle">—</strong></div>
+              <div class="kv"><span class="muted">Off throttle</span><strong id="setupOffThrottle">—</strong></div>
+            </div>
+            <div class="setup-group">
+              <p class="setup-group__title">Brakes</p>
+              <div class="kv setup-live"><span class="muted">Brake bias</span><strong id="setupBrakeBias">—</strong></div>
+              <div class="kv"><span class="muted">Brake pressure</span><strong id="setupBrakePressure">—</strong></div>
+              <div class="kv"><span class="muted">Engine braking</span><strong id="setupEngineBraking">—</strong></div>
+            </div>
+            <div class="setup-group">
+              <p class="setup-group__title">Geometry</p>
+              <div class="kv"><span class="muted">Camber F / R</span><strong id="setupCamber">—</strong></div>
+              <div class="kv"><span class="muted">Toe F / R</span><strong id="setupToe">—</strong></div>
+            </div>
+            <div class="setup-group">
+              <p class="setup-group__title">Suspension</p>
+              <div class="kv"><span class="muted">Spring F / R</span><strong id="setupSpring">—</strong></div>
+              <div class="kv"><span class="muted">ARB F / R</span><strong id="setupArb">—</strong></div>
+              <div class="kv"><span class="muted">Ride height F / R</span><strong id="setupRideHeight">—</strong></div>
+            </div>
+            <div class="setup-group">
+              <p class="setup-group__title">Tyre pressure</p>
+              <div class="kv"><span class="muted">Front L / R</span><strong id="setupPressureFront">—</strong></div>
+              <div class="kv"><span class="muted">Rear L / R</span><strong id="setupPressureRear">—</strong></div>
+            </div>
+            <div class="setup-group">
+              <p class="setup-group__title">Load</p>
+              <div class="kv"><span class="muted">Fuel load</span><strong id="setupFuelLoad">—</strong></div>
+              <div class="kv"><span class="muted">Ballast</span><strong id="setupBallast">—</strong></div>
+            </div>
+          </div>
+        </article>
         <article class="stat track-map-panel" style="grid-column: 1 / -1">
           <span class="label">Track Map (live position)</span>
           <div class="track-map-wrap" id="trackMapWrap">
@@ -1091,6 +1176,24 @@
       const enginePowerMgukEl = document.getElementById("enginePowerMguk");
       const activeAeroStatusEl = document.getElementById("activeAeroStatus");
       const ersHarvestLimitEl = document.getElementById("ersHarvestLimit");
+      const carSetupHintEl = document.getElementById("carSetupHint");
+      const setupFrontWingEl = document.getElementById("setupFrontWing");
+      const setupRearWingEl = document.getElementById("setupRearWing");
+      const setupNextWingEl = document.getElementById("setupNextWing");
+      const setupOnThrottleEl = document.getElementById("setupOnThrottle");
+      const setupOffThrottleEl = document.getElementById("setupOffThrottle");
+      const setupBrakeBiasEl = document.getElementById("setupBrakeBias");
+      const setupBrakePressureEl = document.getElementById("setupBrakePressure");
+      const setupEngineBrakingEl = document.getElementById("setupEngineBraking");
+      const setupCamberEl = document.getElementById("setupCamber");
+      const setupToeEl = document.getElementById("setupToe");
+      const setupSpringEl = document.getElementById("setupSpring");
+      const setupArbEl = document.getElementById("setupArb");
+      const setupRideHeightEl = document.getElementById("setupRideHeight");
+      const setupPressureFrontEl = document.getElementById("setupPressureFront");
+      const setupPressureRearEl = document.getElementById("setupPressureRear");
+      const setupFuelLoadEl = document.getElementById("setupFuelLoad");
+      const setupBallastEl = document.getElementById("setupBallast");
       const TYRE_RL = 0;
       const TYRE_RR = 1;
       const TYRE_FL = 2;
@@ -1362,6 +1465,58 @@
         const seconds = Math.floor((total % 60000) / 1000);
         const millis = total % 1000;
         return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}.${String(millis).padStart(3, "0")}`;
+      }
+
+      function setupHasValue(value) {
+        return value != null && value !== "" && Number.isFinite(Number(value));
+      }
+
+      function formatSetupInt(value, suffix) {
+        if (!setupHasValue(value)) return "—";
+        const n = Math.round(Number(value));
+        return suffix ? `${n}${suffix}` : String(n);
+      }
+
+      function formatSetupFixed(value, digits, suffix) {
+        if (!setupHasValue(value)) return "—";
+        const text = Number(value).toFixed(digits);
+        return suffix ? `${text}${suffix}` : text;
+      }
+
+      function formatSetupPair(left, right, digits, suffix) {
+        if (!setupHasValue(left) && !setupHasValue(right)) return "—";
+        const fmt = (v) => (digits == null ? formatSetupInt(v) : formatSetupFixed(v, digits));
+        const core = `${fmt(left)} / ${fmt(right)}`;
+        return suffix ? `${core}${suffix}` : core;
+      }
+
+      function updateCarSetupPanel(cs) {
+        const setup = cs && typeof cs === "object" ? cs : {};
+        const ready = setupHasValue(setup.front_wing) || setupHasValue(setup.brake_bias);
+        if (carSetupHintEl) {
+          carSetupHintEl.textContent = ready
+            ? "Session garage setup. Highlighted values can change in-race."
+            : "Waiting for Car Setups packet…";
+        }
+        setupFrontWingEl.textContent = formatSetupInt(setup.front_wing);
+        setupRearWingEl.textContent = formatSetupInt(setup.rear_wing);
+        setupNextWingEl.textContent = setupHasValue(setup.next_front_wing)
+          ? formatSetupFixed(setup.next_front_wing, 0)
+          : "—";
+        setupOnThrottleEl.textContent = formatSetupInt(setup.on_throttle, "%");
+        setupOffThrottleEl.textContent = formatSetupInt(setup.off_throttle, "%");
+        setupBrakeBiasEl.textContent = formatSetupInt(setup.brake_bias, "%");
+        setupBrakePressureEl.textContent = formatSetupInt(setup.brake_pressure, "%");
+        setupEngineBrakingEl.textContent = formatSetupInt(setup.engine_braking, "%");
+        setupCamberEl.textContent = formatSetupPair(setup.front_camber, setup.rear_camber, 2, "°");
+        setupToeEl.textContent = formatSetupPair(setup.front_toe, setup.rear_toe, 2, "°");
+        setupSpringEl.textContent = formatSetupPair(setup.front_suspension, setup.rear_suspension, null, "");
+        setupArbEl.textContent = formatSetupPair(setup.front_anti_roll_bar, setup.rear_anti_roll_bar, null, "");
+        setupRideHeightEl.textContent = formatSetupPair(setup.front_ride_height, setup.rear_ride_height, null, "");
+        setupPressureFrontEl.textContent = formatSetupPair(setup.tyre_pressure_fl, setup.tyre_pressure_fr, 1, " psi");
+        setupPressureRearEl.textContent = formatSetupPair(setup.tyre_pressure_rl, setup.tyre_pressure_rr, 1, " psi");
+        setupFuelLoadEl.textContent = formatSetupFixed(setup.fuel_load, 1, " kg");
+        setupBallastEl.textContent = formatSetupInt(setup.ballast);
       }
 
       async function callCaptureEndpoint(path, method = "GET") {
@@ -2537,6 +2692,32 @@
         },
         cars: [],
         cars_progress: MOCK_TOWER.cars_progress,
+        car_setup: {
+          front_wing: 8,
+          rear_wing: 9,
+          next_front_wing: 7,
+          on_throttle: 65,
+          off_throttle: 50,
+          brake_bias: 54,
+          brake_pressure: 95,
+          engine_braking: 80,
+          front_camber: -3.0,
+          rear_camber: -1.5,
+          front_toe: 0.05,
+          rear_toe: 0.12,
+          front_suspension: 8,
+          rear_suspension: 8,
+          front_anti_roll_bar: 5,
+          rear_anti_roll_bar: 6,
+          front_ride_height: 4,
+          rear_ride_height: 5,
+          tyre_pressure_fl: 23.2,
+          tyre_pressure_fr: 23.2,
+          tyre_pressure_rl: 22.8,
+          tyre_pressure_rr: 22.8,
+          fuel_load: 110.0,
+          ballast: 0,
+        },
       };
 
       function getMockStartFinishProgress() {
@@ -2767,6 +2948,7 @@
           engineTemp: Number(data.engine_temp || tyres.engine_temp || 0),
           carDamage: data.car_damage || {},
         });
+        updateCarSetupPanel(data.car_setup);
         updateTimingTower(data);
         trackNameEl.textContent = String(session.track_name || "Unknown");
         trackLengthEl.textContent = `${Math.round(Number(session.track_length_m || 0))} m`;
