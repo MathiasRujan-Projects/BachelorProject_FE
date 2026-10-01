@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Parser data</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #101218;
+        --panel: #1a1f2b;
+        --text: #f4f7ff;
+        --muted: #9ea7b8;
+        --line: #2a3348;
+        --ok: #3dd68c;
+        --check: #ffb020;
+        --bad: #ff6b6b;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: radial-gradient(circle at top, #1a2130 0, var(--bg) 46%);
+        color: var(--text);
+        font-family: "Segoe UI", sans-serif;
+      }
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+        padding: 16px 22px;
+        border-bottom: 1px solid var(--line);
+      }
+      header a { color: var(--muted); text-decoration: none; margin-right: 14px; }
+      header a.active { color: var(--text); }
+      main { padding: 18px 22px 40px; max-width: 1100px; }
+      h1 { margin: 0 0 6px; font-size: 22px; }
+      .sub { color: var(--muted); margin: 0 0 16px; }
+      .bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 18px;
+      }
+      .pill {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 8px 12px;
+        min-width: 120px;
+      }
+      .pill span { display: block; color: var(--muted); font-size: 12px; }
+      .pill strong { font-variant-numeric: tabular-nums; }
+      section {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        margin-bottom: 14px;
+        overflow: hidden;
+      }
+      section h2 {
+        margin: 0;
+        padding: 12px 14px;
+        font-size: 15px;
+        border-bottom: 1px solid var(--line);
+      }
+      section h2 em { font-style: normal; color: var(--muted); font-weight: 500; margin-left: 8px; }
+      table { width: 100%; border-collapse: collapse; font-size: 14px; }
+      th, td { text-align: left; padding: 7px 12px; border-bottom: 1px solid #232a3b; }
+      th { color: var(--muted); font-weight: 600; font-size: 12px; }
+      td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; font-family: Consolas, monospace; }
+      tr.check td { color: var(--check); }
+      tr.missing td { color: var(--bad); }
+      .ok { color: var(--ok); }
+      .empty { color: var(--muted); padding: 8px 0 20px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <strong>Parser data</strong>
+      <nav>
+        <a href="../index.html">Classic live</a>
+        <a href="../simulated_final/">Simulated Final</a>
+        <a href="../analytics/">Analytics</a>
+        <a class="active" aria-current="page" href="./">Parser</a>
+      </nav>
+    </header>
+    <main>
+      <h1>What the parser is reading</h1>
+      <p class="sub" id="lead">Player car only. Offset is the absolute byte in the UDP packet.</p>
+      <div class="bar" id="bar"></div>
+      <div id="sections"></div>
+    </main>
+    <script>
+      const API = "http://localhost:8000/api/parser-debug";
+
+      function pill(label, value) {
+        return `<div class="pill"><span>${label}</span><strong>${value}</strong></div>`;
+      }
+
+      function headerValue(header, name) {
+        const row = (header || []).find((f) => f.name === name);
+        return row && row.value != null ? row.value : "—";
+      }
+
+      function render(data) {
+        const bar = document.getElementById("bar");
+        const host = document.getElementById("sections");
+        const format = headerValue(data.header, "Packet format");
+        const year = headerValue(data.header, "Game year");
+        const player = headerValue(data.header, "Player car index");
+        const sessionTime = headerValue(data.header, "Session time (s)");
+        bar.innerHTML = [
+          pill("UDP", data.listening ? "listening" : "not listening"),
+          pill("Packets", data.packet_count ?? 0),
+          pill("Format", format),
+          pill("Game year", year),
+          pill("Player index", player),
+          pill("Session time", sessionTime),
+        ].join("");
+
+        if (!data.has_data) {
+          host.innerHTML = `<p class="empty">No lap, status, or telemetry packet yet. Start the backend and the game UDP output on port 20777.</p>`;
+          return;
+        }
+
+        host.innerHTML = data.sections.map((section) => {
+          const meta = [
+            `format ${section.packet_format}`,
+            section.stride != null ? `stride ${section.stride}` : null,
+            section.car_base != null ? `player base ${section.car_base}` : null,
+            `${section.packet_bytes} bytes`,
+            `${section.age_s}s ago`,
+          ].filter(Boolean).join(" · ");
+          const rows = (section.fields || []).map((field) => {
+            const cls = field.status === "ok" || field.status === "" ? "" : field.status;
+            const value = field.value == null ? "—" : field.value;
+            return `<tr class="${cls}">
+              <td>${field.name}</td>
+              <td class="num">${field.offset}</td>
+              <td class="num">+${field.rel}</td>
+              <td>${field.type}</td>
+              <td class="num">${field.raw || "—"}</td>
+              <td class="num">${value}</td>
+              <td>${field.note || ""}</td>
+            </tr>`;
+          }).join("");
+          const note = section.note ? `<p class="empty">${section.note}</p>` : "";
+          return `<section>
+            <h2>${section.name}<em>${meta}</em></h2>
+            ${note}
+            <table>
+              <thead>
+                <tr>
+                  <th>Field</th>
+                  <th class="num">Byte</th>
+                  <th class="num">Rel</th>
+                  <th>Type</th>
+                  <th class="num">Raw</th>
+                  <th class="num">Value</th>
+                  <th>Check</th>
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </section>`;
+        }).join("");
+      }
+
+      async function tick() {
+        try {
+          const response = await fetch(API);
+          if (!response.ok) throw new Error(String(response.status));
+          render(await response.json());
+        } catch (err) {
+          document.getElementById("bar").innerHTML = pill("Backend", "offline");
+          document.getElementById("sections").innerHTML =
+            `<p class="empty">Cannot reach ${API}. Start the backend on port 8000.</p>`;
+        }
+      }
+
+      tick();
+      setInterval(tick, 500);
+    </script>
+  </body>
+</html>

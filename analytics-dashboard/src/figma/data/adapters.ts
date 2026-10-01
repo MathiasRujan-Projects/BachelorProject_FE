@@ -1,4 +1,4 @@
-import { resolveTyreCompound } from "../compounds";
+import { resolveTyreCompound, slickVisualByActual } from "../compounds";
 import { MOCK_FIGMA_STATE } from "./mockFigmaData";
 import { flagFromFia, flagFromSafetyCar, raceControlFromFlag } from "../raceControl";
 import type {
@@ -95,7 +95,13 @@ function mapLeaderboard(live: LivePayload, mock: FigmaDashboardState): DriverSta
   const compounds = arr<Record<string, unknown>>(live.cars_compounds);
   const playerIdx = num(live.player_car_index);
   const nameByIdx = new Map(participants.map((p) => [num(p.index ?? p.vehicle_idx), String(p.name ?? p.driver_name ?? "")]));
-  const compoundByIdx = new Map(compounds.map((c) => [num(c.index), resolveTyreCompound(c.tyre_compound_visual)]));
+  const learnedSlicks = slickVisualByActual(compounds);
+  const compoundByIdx = new Map(
+    compounds.map((c) => [
+      num(c.index),
+      resolveTyreCompound(c.tyre_compound_visual, c.tyre_compound_actual, "medium", learnedSlicks),
+    ]),
+  );
 
   const ranked = [...progress].sort((a, b) => num(a.position) - num(b.position)).filter((c) => num(c.position) > 0);
   const slice = ranked.slice(0, Math.max(10, ranked.findIndex((c) => num(c.index) === playerIdx) + 1 || 10));
@@ -255,7 +261,12 @@ export function mergeLiveIntoFigma(
 
   const circuit = String(session.track_name || mock.header.circuit);
   const geo = TRACK_FLAGS[circuit] ?? { flag: mock.header.countryFlag, country: mock.header.countryName };
-  const compound = resolveTyreCompound(tyreDetail.tyre_compound_visual ?? tyreDetail.tyre_compound_actual);
+  const compound = resolveTyreCompound(
+    tyreDetail.tyre_compound_visual,
+    tyreDetail.tyre_compound_actual,
+    "medium",
+    slickVisualByActual(arr(live.cars_compounds)),
+  );
 
   const sc = flagFromSafetyCar(num(sessionData.safety_car_status ?? session.safety_car_status));
   const fia = flagFromFia(num(battery.vehicle_fia_flags, -1));

@@ -9,16 +9,8 @@ const frontendRoot = path.resolve(__dirname, "..");
 
 function serveFrontendAssets(): Plugin {
   const routes: Record<string, { file: string; type: string }> = {
-    "/pitwall/fia_f1_2026_car.glb": {
-      file: path.join(frontendRoot, "pitwall", "fia_f1_2026_car.glb"),
-      type: "model/gltf-binary",
-    },
     "/3dModel/fia_f1_2026_car.glb": {
       file: path.join(frontendRoot, "3dModel", "fia_f1_2026_car.glb"),
-      type: "model/gltf-binary",
-    },
-    "/models/fia_f1_2026_car.glb": {
-      file: path.join(frontendRoot, "pitwall", "fia_f1_2026_car.glb"),
       type: "model/gltf-binary",
     },
   };

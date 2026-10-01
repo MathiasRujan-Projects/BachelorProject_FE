@@ -58,14 +58,14 @@
 <body>
   <header>
     <h1>GLB PART MAPPER</h1>
-    <span id="status">Drop f1_2026.glb — or it auto-loads from pitwall/</span>
+    <span id="status">Drop a .glb — or it auto-loads from 3dModel/</span>
     <button class="hdr-btn" id="copyBtn" disabled>COPY CODE</button>
     <button class="hdr-btn" style="background:#2e9bff" id="clearAllBtn" disabled>CLEAR ALL</button>
   </header>
 
   <div id="dropzone" id="dz">
     <strong>Drop f1_2026.glb here</strong> — or click to browse
-    <p>Also auto-loads from <code>http://localhost:5173/pitwall/f1_2026.glb</code></p>
+    <p>Also auto-loads from <code>http://localhost:5173/3dModel/fia_f1_2026_car.glb</code></p>
     <input type="file" id="fileInput" accept=".glb,.gltf" />
   </div>
 
@@ -454,9 +454,8 @@
       if (f) loadGLB(URL.createObjectURL(f), f.name);
     });
 
-    // Auto-load from pitwall folder
-    fetch('../pitwall/f1_2026.glb', { method: 'HEAD' })
-      .then(r => { if (r.ok) loadGLB('../pitwall/f1_2026.glb', 'f1_2026.glb'); })
+    fetch('../3dModel/fia_f1_2026_car.glb', { method: 'HEAD' })
+      .then(r => { if (r.ok) loadGLB('../3dModel/fia_f1_2026_car.glb', 'fia_f1_2026_car.glb'); })
       .catch(() => {});
   </script>
 </body>

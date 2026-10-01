@@ -15,8 +15,9 @@ import {
 import { useSessionAnalytics, useSessionList } from "../hooks/useSessionAnalytics";
 import type { SummaryResponse, TSPoint } from "../types";
 import { formatLapTimeMs, sessionListLabel } from "../util/format";
-import { filterByTimeWindow, pitStopMarkers, timeWindowForLap, uniqueLapsDescending } from "../util/lapFilter";
+import { filterByTimeWindow, filterPitMarkers, pitStopMarkers, timeAxisDomain, timeWindowForLap, uniqueLapsDescending } from "../util/lapFilter";
 import { ThrottleBrakeChart } from "./ThrottleBrakeChart";
+import { timeXAxisProps } from "./TimeXAxis";
 import { TrackMap } from "./TrackMap";
 import { ViewNav } from "./ViewNav";
 import { WeatherSummary } from "./WeatherSummary";
@@ -78,8 +79,10 @@ export function AnalyticsDashboard() {
   const strategy = useMemo(() => filterByTimeWindow(data?.strategy.points ?? [], tw), [data, tw]);
   const race = useMemo(() => filterByTimeWindow(raceRaw, tw), [raceRaw, tw]);
   const motion = useMemo(() => filterByTimeWindow(data?.motion.points ?? [], tw), [data, tw]);
+  const xDomain = useMemo(() => timeAxisDomain(tw, driver.length ? driver : race), [tw, driver, race]);
+  const pitTsAll = useMemo(() => pitStopMarkers(raceRaw), [raceRaw]);
+  const pitTs = useMemo(() => filterPitMarkers(pitTsAll, tw), [pitTsAll, tw]);
 
-  const pitTs = useMemo(() => pitStopMarkers(raceRaw), [raceRaw]);
   const lapOptions = useMemo(() => uniqueLapsDescending(raceRaw), [raceRaw]);
   const lapTimeData = useMemo(() => buildLapTimePerLap(raceRaw), [raceRaw]);
   const ersBars = useMemo(() => {
@@ -89,6 +92,10 @@ export function AnalyticsDashboard() {
     return aggregateErsModes(data.strategy.points);
   }, [data]);
 
+  const positionMissing =
+    race.length > 0 && race.every((p) => Number(p.position) === 0);
+  const deltaMissing =
+    race.length > 0 && race.every((p) => Number(p.delta_to_leader) === 0);
   const bestMs = data?.summary.best_lap_ms ?? null;
   const fastestLapNum = data?.summary.fastest_lap_number ?? null;
 
@@ -254,16 +261,20 @@ export function AnalyticsDashboard() {
 
             <section className="section" id="section-driving">
               <h2>Driving analysis</h2>
-              <p className="sub">Throttle, brake, speed, steering — time aligned to session start (t=0).</p>
+              <p className="sub">
+                {lapFilter === "all"
+                  ? "Throttle, brake, speed, steering — time aligned to session start (t=0)."
+                  : `Zoomed to lap ${lapFilter}. Time axis is that lap only, not the whole session.`}
+              </p>
 
-              <ThrottleBrakeChart driver={driver} pitTs={pitTs} />
+              <ThrottleBrakeChart driver={driver} pitTs={pitTs} xDomain={xDomain} />
 
               <div className="chart-card">
                 <h3>Speed</h3>
                 <ResponsiveContainer width="100%" height={260}>
                   <LineChart data={driver} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#2a3346" />
-                    <XAxis dataKey="t" type="number" stroke="#8b95a8" fontSize={11} />
+                    <XAxis {...timeXAxisProps(xDomain)} />
                     <YAxis stroke="#8b95a8" fontSize={11} />
                     <Tooltip contentStyle={{ background: "#151a24", border: "1px solid #2a3346" }} />
                     {pitTs.map((x) => (
@@ -279,7 +290,7 @@ export function AnalyticsDashboard() {
                 <ResponsiveContainer width="100%" height={260}>
                   <LineChart data={driver} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#2a3346" />
-                    <XAxis dataKey="t" type="number" stroke="#8b95a8" fontSize={11} />
+                    <XAxis {...timeXAxisProps(xDomain)} />
                     <YAxis stroke="#8b95a8" fontSize={11} />
                     <Tooltip contentStyle={{ background: "#151a24", border: "1px solid #2a3346" }} />
                     {pitTs.map((x) => (
@@ -299,7 +310,7 @@ export function AnalyticsDashboard() {
                 <ResponsiveContainer width="100%" height={300}>
                   <LineChart data={tyre} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#2a3346" />
-                    <XAxis dataKey="t" type="number" stroke="#8b95a8" fontSize={11} />
+                    <XAxis {...timeXAxisProps(xDomain)} />
                     <YAxis stroke="#8b95a8" fontSize={11} />
                     <Tooltip contentStyle={{ background: "#151a24", border: "1px solid #2a3346" }} />
                     <Legend />
@@ -315,7 +326,7 @@ export function AnalyticsDashboard() {
                 <ResponsiveContainer width="100%" height={300}>
                   <LineChart data={tyre} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#2a3346" />
-                    <XAxis dataKey="t" type="number" stroke="#8b95a8" fontSize={11} />
+                    <XAxis {...timeXAxisProps(xDomain)} />
                     <YAxis stroke="#8b95a8" fontSize={11} />
                     <Tooltip contentStyle={{ background: "#151a24", border: "1px solid #2a3346" }} />
                     <Legend />
@@ -364,7 +375,7 @@ export function AnalyticsDashboard() {
                 <ResponsiveContainer width="100%" height={260}>
                   <LineChart data={strategy} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#2a3346" />
-                    <XAxis dataKey="t" type="number" stroke="#8b95a8" fontSize={11} />
+                    <XAxis {...timeXAxisProps(xDomain)} />
                     <YAxis stroke="#8b95a8" fontSize={11} />
                     <Tooltip contentStyle={{ background: "#151a24", border: "1px solid #2a3346" }} />
                     {pitTs.map((x) => (
@@ -379,7 +390,7 @@ export function AnalyticsDashboard() {
                 <ResponsiveContainer width="100%" height={260}>
                   <LineChart data={strategy} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#2a3346" />
-                    <XAxis dataKey="t" type="number" stroke="#8b95a8" fontSize={11} />
+                    <XAxis {...timeXAxisProps(xDomain)} />
                     <YAxis stroke="#8b95a8" fontSize={11} />
                     <Tooltip contentStyle={{ background: "#151a24", border: "1px solid #2a3346" }} />
                     <Line type="monotone" dataKey="ers_energy" stroke="#60a5fa" dot={false} strokeWidth={2} />
@@ -424,10 +435,17 @@ export function AnalyticsDashboard() {
               </div>
               <div className="chart-card">
                 <h3>Delta to leader (ms)</h3>
+                {deltaMissing ? (
+                  <p className="sub">
+                    Every sample in this session is 0 ms. The gap was taken from the last car slot in the
+                    lap packet, not from your car. Lap times above are still yours. A new session records
+                    your gap.
+                  </p>
+                ) : null}
                 <ResponsiveContainer width="100%" height={260}>
                   <LineChart data={race} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#2a3346" />
-                    <XAxis dataKey="t" type="number" stroke="#8b95a8" fontSize={11} />
+                    <XAxis {...timeXAxisProps(xDomain)} />
                     <YAxis stroke="#8b95a8" fontSize={11} />
                     <Tooltip contentStyle={{ background: "#151a24", border: "1px solid #2a3346" }} />
                     {pitTs.map((x) => (
@@ -439,11 +457,24 @@ export function AnalyticsDashboard() {
               </div>
               <div className="chart-card">
                 <h3>Position vs time</h3>
+                {positionMissing ? (
+                  <p className="sub">
+                    Every sample in this session is position 0, so the line cannot move. P1 is the top of
+                    the scale. A new session keeps your race position.
+                  </p>
+                ) : null}
                 <ResponsiveContainer width="100%" height={260}>
                   <LineChart data={race} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#2a3346" />
-                    <XAxis dataKey="t" type="number" stroke="#8b95a8" fontSize={11} />
-                    <YAxis reversed domain={[20, 1]} stroke="#8b95a8" fontSize={11} />
+                    <XAxis {...timeXAxisProps(xDomain)} />
+                    <YAxis
+                      reversed
+                      domain={[1, 20]}
+                      allowDataOverflow
+                      ticks={[1, 5, 10, 15, 20]}
+                      stroke="#8b95a8"
+                      fontSize={11}
+                    />
                     <Tooltip contentStyle={{ background: "#151a24", border: "1px solid #2a3346" }} />
                     {pitTs.map((x) => (
                       <ReferenceLine key={`pos-${x}`} x={x} stroke="#6c9eff" strokeDasharray="4 4" />

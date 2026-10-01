@@ -15,9 +15,7 @@ const MESH_EXACT: Record<CarPartId, string[]> = {
 };
 
 const GLB_CANDIDATES = [
-  "/pitwall/fia_f1_2026_car.glb",
   "/3dModel/fia_f1_2026_car.glb",
-  "/models/fia_f1_2026_car.glb",
 ];
 
 const COLOR = {
@@ -199,7 +197,7 @@ export function CarStatus3D({
       const url = await findGlb();
       if (disposed) return;
       if (!url) {
-        if (statusRef.current) statusRef.current.textContent = "Place fia_f1_2026_car.glb in Frontend/pitwall/";
+        if (statusRef.current) statusRef.current.textContent = "Place fia_f1_2026_car.glb in Frontend/3dModel/";
         return;
       }
       const loader = new GLTFLoader();

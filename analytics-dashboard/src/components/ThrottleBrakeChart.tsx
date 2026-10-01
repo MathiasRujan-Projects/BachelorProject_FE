@@ -19,9 +19,10 @@ const OVERVIEW_MAX = 2600;
 interface Props {
   driver: TSPoint[];
   pitTs: number[];
+  xDomain: [number, number];
 }
 
-export function ThrottleBrakeChart({ driver, pitTs }: Props) {
+export function ThrottleBrakeChart({ driver, pitTs, xDomain }: Props) {
   const overview = useMemo(() => decimatePedalSeries(driver, OVERVIEW_MAX), [driver]);
   const fullLast = Math.max(0, overview.length - 1);
 
@@ -41,13 +42,22 @@ export function ThrottleBrakeChart({ driver, pitTs }: Props) {
     [overview, safeStart, end],
   );
 
+  const chartDomain = useMemo((): [number, number] => {
+    if (!visible.length) return xDomain;
+    const ts = visible.map((p) => Number(p.t)).filter((t) => Number.isFinite(t));
+    if (!ts.length) return xDomain;
+    const t0 = Math.min(...ts);
+    const t1 = Math.max(...ts);
+    if (t1 <= t0) return xDomain;
+    return [t0, t1];
+  }, [visible, xDomain]);
+
   return (
     <div className="chart-card">
       <h3>Throttle vs brake</h3>
       <p className="chart-hint muted">
-        Step lines show pedal position. The strip below is the full window (downsampled); drag its
-        handles to zoom in time. You can also narrow to one lap with <strong>Lap filter</strong> in
-        the sidebar.
+        Step lines show pedal position. Selecting a lap zooms these charts to that lap. The strip
+        below is this window (downsampled); drag its handles to zoom further.
       </p>
       <ResponsiveContainer width="100%" height={260}>
         <LineChart data={visible} margin={{ top: 8, right: 16, left: 0, bottom: 4 }}>
@@ -55,6 +65,8 @@ export function ThrottleBrakeChart({ driver, pitTs }: Props) {
           <XAxis
             dataKey="t"
             type="number"
+            domain={chartDomain}
+            allowDataOverflow={false}
             stroke="#8b95a8"
             fontSize={11}
             tickFormatter={(v) => `${Number(v).toFixed(0)}s`}
@@ -89,7 +101,7 @@ export function ThrottleBrakeChart({ driver, pitTs }: Props) {
       {overview.length > 1 && (
         <ResponsiveContainer width="100%" height={56}>
           <LineChart data={overview} margin={{ top: 2, right: 16, left: 0, bottom: 2 }}>
-            <XAxis dataKey="t" type="number" hide tick={false} />
+            <XAxis dataKey="t" type="number" domain={xDomain} allowDataOverflow={false} hide tick={false} />
             <YAxis hide domain={[0, 1]} />
             <Line
               type="stepAfter"

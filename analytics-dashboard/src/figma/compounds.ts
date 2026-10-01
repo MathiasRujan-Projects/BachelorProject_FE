@@ -29,34 +29,62 @@ export const TYRE_COLORS: Record<TyreCompound, string> = {
   wet: "#3b82f6",
 };
 
-/** F1 UDP visual compound ids used by the live dashboard. */
-const VISUAL_COMPOUND: Record<number, TyreCompound> = {
-  7: "intermediate",
-  8: "wet",
-  11: "soft",
-  12: "soft",
-  13: "medium",
-  14: "hard",
-  15: "wet",
+/** F1 modern visual slicks. 7/8 are inter/wet and only trusted when actual agrees. */
+const VISUAL_SLICK: Record<number, TyreCompound> = {
   16: "soft",
   17: "medium",
   18: "hard",
 };
 
-const ACTUAL_COMPOUND: Record<number, TyreCompound> = {
-  9: "medium",
-  10: "wet",
-  16: "soft",
-  17: "soft",
-  18: "medium",
-  19: "hard",
-  20: "hard",
-  21: "hard",
-  22: "soft",
-};
+function finiteCompoundId(value: unknown): number | null {
+  const id = Number(value);
+  if (!Number.isFinite(id) || id <= 0) return null;
+  return id;
+}
 
-export function resolveTyreCompound(compoundId: unknown, fallback: TyreCompound = "medium"): TyreCompound {
-  const c = Number(compoundId);
-  if (!Number.isFinite(c) || c <= 0) return fallback;
-  return VISUAL_COMPOUND[c] ?? ACTUAL_COMPOUND[c] ?? fallback;
+function isModernSlickActual(actual: number | null): actual is number {
+  return actual != null && actual >= 16 && actual <= 22;
+}
+
+/** Actual → slick colour, learned from cars whose visual id is 16/17/18. */
+export function slickVisualByActual(
+  rows: Array<{ tyre_compound_visual?: unknown; tyre_compound_actual?: unknown }>,
+): Map<number, TyreCompound> {
+  const learned = new Map<number, TyreCompound>();
+  for (const row of rows) {
+    const visual = finiteCompoundId(row.tyre_compound_visual);
+    const actual = finiteCompoundId(row.tyre_compound_actual);
+    const slick = visual != null ? VISUAL_SLICK[visual] : undefined;
+    if (slick && isModernSlickActual(actual)) learned.set(actual, slick);
+  }
+  return learned;
+}
+
+/**
+ * Visual 16/17/18 win. Wet (8) and inter (7) are shown only when actual is
+ * missing or matches. A slick actual (16–22) never becomes full wet; the
+ * colour comes from another car on the same actual, otherwise the fallback.
+ */
+export function resolveTyreCompound(
+  visualId: unknown,
+  actualId?: unknown,
+  fallback: TyreCompound = "medium",
+  actualToVisual?: ReadonlyMap<number, TyreCompound>,
+): TyreCompound {
+  const visual = finiteCompoundId(visualId);
+  const actual = finiteCompoundId(actualId);
+
+  if (visual != null && VISUAL_SLICK[visual]) return VISUAL_SLICK[visual];
+  if (visual === 7 && (actual == null || actual === 7)) return "intermediate";
+  if (visual === 8 && (actual == null || actual === 8)) return "wet";
+
+  if (isModernSlickActual(actual)) return actualToVisual?.get(actual) ?? fallback;
+
+  if (actual === 7) return "intermediate";
+  if (actual === 8) return "wet";
+
+  if (visual === 11 || visual === 12) return "soft";
+  if (visual === 13) return "medium";
+  if (visual === 14) return "hard";
+  return fallback;
 }

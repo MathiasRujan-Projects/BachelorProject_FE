@@ -438,6 +438,8 @@
         margin: 0 auto;
       }
       .track-map-wrap--image canvas#trackMap {
+        background: transparent;
+        border: none;
         width: 100%;
         height: 100%;
         max-height: none;
@@ -548,6 +550,87 @@
       #status.error {
         color: #f1948a;
       }
+      .re-box {
+        border: 1px solid #2d3a55;
+      }
+      .re-box__head {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 12px;
+        margin-bottom: 10px;
+      }
+      .re-box__head .label {
+        margin-bottom: 0;
+      }
+      .re-box__meta {
+        font-size: 0.78rem;
+        color: var(--muted);
+        white-space: nowrap;
+      }
+      .re-box__meta--live {
+        color: #7dcea0;
+      }
+      .re-box__meta--waiting {
+        color: #f5b041;
+      }
+      .re-box__meta--error {
+        color: #f1948a;
+      }
+      .re-box__feed {
+        max-height: 420px;
+        overflow: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .re-box__empty {
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+      .re-msg {
+        background: #0d1420;
+        border-radius: 10px;
+        padding: 12px;
+        border: 1px solid #243049;
+      }
+      .re-msg--latest {
+        border-color: #3d5a80;
+      }
+      .re-msg__head {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 12px;
+        align-items: center;
+        font-size: 0.78rem;
+        color: var(--muted);
+        margin-bottom: 8px;
+      }
+      .re-msg__body {
+        margin: 0;
+        font-family: Consolas, "Cascadia Mono", "Segoe UI Mono", monospace;
+        font-size: 0.75rem;
+        line-height: 1.35;
+        white-space: pre-wrap;
+        overflow-x: auto;
+      }
+      .re-pill {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 0.72rem;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        background: #2d3a55;
+        color: #f4f7ff;
+      }
+      .re-pill--stay_out { background: #1e3d32; color: #7dcea0; }
+      .re-pill--box { background: #3d1e24; color: #f1948a; }
+      .re-pill--defend { background: #3d2e1e; color: #f5b041; }
+      .re-pill--attack,
+      .re-pill--push { background: #1e2f3d; color: #85c1e9; }
+      .re-pill--not_available { background: #2a2f3a; color: #9ea7b8; }
       /* F1 Better Telemetry car layout (MIT) — assets in assets/f1-better-telemetry/ */
       .fbt-panel {
         padding-bottom: 4px;
@@ -870,9 +953,9 @@
         <strong>F1 2025 Telemetry</strong>
         <nav>
           <a href="#" class="active" aria-current="page">Classic live</a>
-          <a href="/pitwall/">Pit wall</a>
           <a href="/simulated_final/">Simulated Final</a>
           <a href="/analytics/">Analytics</a>
+          <a href="/parser-debug/">Parser</a>
           <a href="tools/map-testing.html">Map testing</a>
           <a href="tools/map-calibrator.html">Calibrator</a>
         </nav>
@@ -1030,6 +1113,15 @@
       <main class="card card--main">
       <h1>F1 2025 Live Telemetry</h1>
       <section class="grid main-grid">
+        <article class="stat re-box" id="reBox" style="grid-column: 1 / -1" aria-label="Live Race Engineer">
+          <div class="re-box__head">
+            <span class="label">Race Engineer</span>
+            <span id="reMeta" class="re-box__meta re-box__meta--waiting">Waiting for lap...</span>
+          </div>
+          <div id="reFeed" class="re-box__feed" aria-live="polite">
+            <p class="re-box__empty">Messages appear here when a lap completes while you play.</p>
+          </div>
+        </article>
         <article class="stat" style="grid-column: 1 / -1">
           <span class="label">Speed</span>
           <div class="speed"><span id="speed">0</span><small>km/h</small></div>
@@ -1154,6 +1246,9 @@
 
     <script>
       const API_BASE = "http://localhost:8000";
+      const reFeedEl = document.getElementById("reFeed");
+      const reMetaEl = document.getElementById("reMeta");
+      let lastReSig = "";
       const speedEl = document.getElementById("speed");
       const throttleFillEl = document.getElementById("throttleFill");
       const brakeFillEl = document.getElementById("brakeFill");
@@ -1689,6 +1784,33 @@
         return { x: Number(last.px), y: Number(last.py) };
       }
 
+      // The image is not drawn to scale, so lap_distance / track_length drifts along
+      // the drawn path. Pin the game's sector starts to where the image's sector
+      // colours change and interpolate linearly inside each sector.
+      function remapProgressToImageSectors(progress, config, trackLength) {
+        const img = Array.isArray(config?.sector_progress) ? config.sector_progress.map(Number) : null;
+        const sd = lastRenderData?.session_data || {};
+        const s2 = Number(sd.sector2_start_m) / trackLength;
+        const s3 = Number(sd.sector3_start_m) / trackLength;
+        if (
+          !img ||
+          img.length !== 2 ||
+          !(img[0] > 0 && img[0] < img[1] && img[1] < 1) ||
+          !(s2 > 0 && s2 < s3 && s3 < 1)
+        ) {
+          return progress;
+        }
+        const game = [0, s2, s3, 1];
+        const image = [0, img[0], img[1], 1];
+        for (let i = 0; i < 3; i += 1) {
+          if (progress <= game[i + 1]) {
+            const t = (progress - game[i]) / (game[i + 1] - game[i]);
+            return image[i] + t * (image[i + 1] - image[i]);
+          }
+        }
+        return progress;
+      }
+
       function getTangentAngleOnPixelPath(pixelPath, progress) {
         const delta = 0.002;
         const p0 = getPixelByProgressFromPath(pixelPath, (progress - delta + 1) % 1);
@@ -1723,6 +1845,51 @@
         trackMapCtx.restore();
       }
 
+      // Track PNGs have an opaque white background, and the outline's anti-aliased
+      // edge is a blend of outline colour and white. Un-blend it: edge pixels get
+      // the outline colour with alpha = how much outline is in the mix, so no light
+      // halo is left on a dark page.
+      function knockOutWhiteBackground(img) {
+        const c = document.createElement("canvas");
+        c.width = img.naturalWidth || img.width;
+        c.height = img.naturalHeight || img.height;
+        const ctx = c.getContext("2d");
+        ctx.drawImage(img, 0, 0);
+        const data = ctx.getImageData(0, 0, c.width, c.height);
+        const px = data.data;
+
+        // Outline colour: average of the dark, unsaturated pixels (not the black ring).
+        let sr = 0, sg = 0, sb = 0, n = 0;
+        for (let i = 0; i < px.length; i += 16) {
+          const r = px[i], g = px[i + 1], b = px[i + 2];
+          const hi = Math.max(r, g, b), lo = Math.min(r, g, b);
+          if (hi >= 45 && hi <= 110 && hi - lo < 45) {
+            sr += r; sg += g; sb += b; n += 1;
+          }
+        }
+        const o = n ? [sr / n, sg / n, sb / n] : [60, 66, 80];
+
+        for (let i = 0; i < px.length; i += 4) {
+          const r = px[i], g = px[i + 1], b = px[i + 2];
+          const hi = Math.max(r, g, b), lo = Math.min(r, g, b);
+          // leave the coloured sector stripes alone
+          if (hi - lo > 60 && lo < 200) continue;
+          if (lo <= Math.min(o[0], o[1], o[2]) + 4) continue;
+          const a = Math.max(
+            (255 - r) / (255 - o[0]),
+            (255 - g) / (255 - o[1]),
+            (255 - b) / (255 - o[2])
+          );
+          if (a >= 1) continue;
+          px[i] = o[0];
+          px[i + 1] = o[1];
+          px[i + 2] = o[2];
+          px[i + 3] = Math.round(px[i + 3] * Math.max(0, a));
+        }
+        ctx.putImageData(data, 0, 0);
+        return c;
+      }
+
       async function ensureTrackMapImageLoaded(slug, config) {
         if (!slug || !config) return;
         if (loadedTrackMapImage && loadedTrackMapImageSlug === slug) return;
@@ -1738,7 +1905,7 @@
             img.onload = resolve;
             img.onerror = reject;
           });
-          loadedTrackMapImage = img;
+          loadedTrackMapImage = knockOutWhiteBackground(img);
           loadedTrackMapImageSlug = slug;
           trackMapWrapEl.classList.add("track-map-wrap--image");
           updateMapFromLastRender();
@@ -1862,7 +2029,12 @@
             const resultStatus = Number(car.result_status || 0);
             if (!Number.isFinite(lapDistance) || resultStatus <= 1) continue;
             const progress = ((((lapDistance % trackLength) + trackLength) % trackLength) / trackLength);
-            let dot = pixelPath ? getPixelByProgressFromPath(pixelPath, progress) : null;
+            let dot = pixelPath
+              ? getPixelByProgressFromPath(
+                  pixelPath,
+                  remapProgressToImageSectors(progress, config, Number(trackLength))
+                )
+              : null;
             if (!dot && loadedTrackModel && Array.isArray(loadedTrackModel.points)) {
               const source = getPointByProgressFromModel(loadedTrackModel.points, progress);
               dot = source ? mapPoint(source) : null;
@@ -2197,36 +2369,43 @@
         el.className = `${baseClass} ${colorClass}`.trim();
       }
 
-      function resolveTyreCompound(compoundId) {
-        const c = Number(compoundId);
-        if (!Number.isFinite(c) || c <= 0) return null;
+      const VISUAL_SLICK = { 16: "soft", 17: "medium", 18: "hard" };
 
-        const visualMap = {
-          16: "soft",
-          17: "medium",
-          18: "hard",
-          7: "intermediate",
-          8: "wet",
-          11: "soft",
-          12: "soft",
-          13: "medium",
-          14: "hard",
-          15: "wet",
-        };
-        if (visualMap[c]) return visualMap[c];
+      function finiteCompoundId(value) {
+        const id = Number(value);
+        return Number.isFinite(id) && id > 0 ? id : null;
+      }
 
-        const actualMap = {
-          16: "soft",
-          17: "soft",
-          18: "medium",
-          19: "hard",
-          20: "hard",
-          21: "hard",
-          22: "soft",
-          9: "medium",
-          10: "wet",
-        };
-        return actualMap[c] || null;
+      function learnSlickVisualByActual(compounds) {
+        const learned = new Map();
+        if (!Array.isArray(compounds)) return learned;
+        for (const row of compounds) {
+          const visual = finiteCompoundId(row.tyre_compound_visual);
+          const actual = finiteCompoundId(row.tyre_compound_actual);
+          const slick = visual != null ? VISUAL_SLICK[visual] : null;
+          if (slick && actual >= 16 && actual <= 22) learned.set(actual, slick);
+        }
+        return learned;
+      }
+
+      function resolveTyreCompound(visualId, actualId, slickByActual) {
+        const visual = finiteCompoundId(visualId);
+        const actual = finiteCompoundId(actualId);
+
+        if (visual != null && VISUAL_SLICK[visual]) return VISUAL_SLICK[visual];
+        if (visual === 7 && (actual == null || actual === 7)) return "intermediate";
+        if (visual === 8 && (actual == null || actual === 8)) return "wet";
+
+        if (actual != null && actual >= 16 && actual <= 22) {
+          return (slickByActual && slickByActual.get(actual)) || "medium";
+        }
+
+        if (actual === 7) return "intermediate";
+        if (actual === 8) return "wet";
+        if (visual === 11 || visual === 12) return "soft";
+        if (visual === 13) return "medium";
+        if (visual === 14) return "hard";
+        return null;
       }
 
       function updateFbtTyreCompoundImages(compoundKey) {
@@ -2247,6 +2426,7 @@
         tyreDetail,
         engineTemp,
         carDamage,
+        carsCompounds,
       }) {
         const wearKey = { fl: "tyre_wear_fl", fr: "tyre_wear_fr", rl: "tyre_wear_rl", rr: "tyre_wear_rr" };
         const dmgKey = {
@@ -2269,7 +2449,9 @@
         };
         const cd = carDamage || {};
         const compoundKey = resolveTyreCompound(
-          tyreDetail.tyre_compound_visual ?? tyreDetail.tyre_compound_actual
+          tyreDetail.tyre_compound_visual,
+          tyreDetail.tyre_compound_actual,
+          learnSlickVisualByActual(carsCompounds)
         );
         updateFbtTyreCompoundImages(compoundKey);
 
@@ -2415,8 +2597,18 @@
         return letters.padEnd(3, "·");
       }
 
-      function formatTowerGap(ms, position) {
+      function lapsBehindLeader(carLap, leaderLap) {
+        const car = Number(carLap);
+        const leader = Number(leaderLap);
+        if (!Number.isFinite(car) || !Number.isFinite(leader) || car <= 0 || leader <= 0) return 0;
+        return Math.max(0, leader - car);
+      }
+
+      function formatTowerGap(ms, position, lapsDown) {
         if (Number(position) === 1) return "Leader";
+        const down = Number(lapsDown) || 0;
+        if (down === 1) return "+1 lap";
+        if (down > 1) return `+${down} laps`;
         const total = Math.max(0, Number(ms || 0));
         if (total >= 60000) {
           const mins = Math.floor(total / 60000);
@@ -2426,8 +2618,8 @@
         return `+${(total / 1000).toFixed(3)}`;
       }
 
-      function towerCompoundBadge(compoundId) {
-        const key = resolveTyreCompound(compoundId);
+      function towerCompoundBadge(compoundKey) {
+        const key = compoundKey;
         const map = {
           soft: { cls: "soft", label: "Soft", image: FBT_TYRE_COMPOUND_IMAGES.soft },
           medium: { cls: "medium", label: "Medium", image: FBT_TYRE_COMPOUND_IMAGES.medium },
@@ -2456,8 +2648,12 @@
         const compounds = Array.isArray(data.cars_compounds) ? data.cars_compounds : [];
         const playerIdx = Number(data.player_car_index ?? 0);
 
+        const slickByActual = learnSlickVisualByActual(compounds);
         const compoundByIdx = new Map(
-          compounds.map((entry) => [Number(entry.index), Number(entry.tyre_compound_visual)])
+          compounds.map((entry) => [
+            Number(entry.index),
+            resolveTyreCompound(entry.tyre_compound_visual, entry.tyre_compound_actual, slickByActual),
+          ])
         );
         const participantByIdx = new Map(
           participants.map((entry) => [Number(entry.vehicle_idx), entry])
@@ -2478,6 +2674,8 @@
         const rows = carsProgress
           .filter((car) => Number(car.position) > 0 && Number(car.result_status) >= 2)
           .sort((a, b) => Number(a.position) - Number(b.position));
+        const leader = rows.find((car) => Number(car.position) === 1);
+        const leaderLap = leader ? Number(leader.current_lap_num) : 0;
 
         if (!timingTowerList) return;
         if (!rows.length) {
@@ -2495,7 +2693,11 @@
             const code = driverCodeFromName(participant.name);
             const compound = towerCompoundBadge(compoundByIdx.get(idx));
             const pos = Number(car.position);
-            const gap = formatTowerGap(car.delta_to_leader_ms, pos);
+            const gap = formatTowerGap(
+              car.delta_to_leader_ms,
+              pos,
+              lapsBehindLeader(car.current_lap_num, leaderLap),
+            );
             const playerClass = idx === playerIdx ? " timing-tower__row--player" : "";
             return `<li class="timing-tower__row${playerClass}">
               <span class="timing-tower__pos">${pos}</span>
@@ -2947,6 +3149,7 @@
           tyreDetail,
           engineTemp: Number(data.engine_temp || tyres.engine_temp || 0),
           carDamage: data.car_damage || {},
+          carsCompounds: data.cars_compounds,
         });
         updateCarSetupPanel(data.car_setup);
         updateTimingTower(data);
@@ -3201,7 +3404,71 @@
         }
       });
 
+      function escapeHtml(value) {
+        return String(value)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;");
+      }
+
+      function actionLabel(action) {
+        if (!action) return "";
+        return String(action).replace(/_/g, " ");
+      }
+
+      async function refreshRaceEngineer() {
+        try {
+          const response = await fetch(`${API_BASE}/api/race-engineer/messages`);
+          if (!response.ok) throw new Error(String(response.status));
+          const payload = await response.json();
+          const messages = Array.isArray(payload.messages) ? payload.messages : [];
+          const last = messages.length ? messages[messages.length - 1] : null;
+          const sig = `${payload.updated_utc || ""}|${messages.length}|${last ? last.emitted_utc || "" : ""}`;
+          if (sig === lastReSig) return;
+          lastReSig = sig;
+          if (!messages.length) {
+            reMetaEl.textContent = "Waiting for lap...";
+            reMetaEl.className = "re-box__meta re-box__meta--waiting";
+            reFeedEl.innerHTML =
+              '<p class="re-box__empty">Messages appear here when a lap completes while you play.</p>';
+            return;
+          }
+          const action = last && last.action ? actionLabel(last.action) : "";
+          reMetaEl.textContent = [
+            last && last.live_lap != null ? `Lap ${last.live_lap}` : "",
+            action,
+            payload.updated_utc || "",
+          ]
+            .filter(Boolean)
+            .join(" · ");
+          reMetaEl.className = "re-box__meta re-box__meta--live";
+          const shown = messages.slice().reverse().slice(0, 12);
+          reFeedEl.innerHTML = shown
+            .map((m, i) => {
+              const act = m.action
+                ? `<span class="re-pill re-pill--${escapeHtml(String(m.action).toLowerCase())}">${escapeHtml(actionLabel(m.action))}</span>`
+                : "";
+              const lap =
+                m.live_lap != null
+                  ? `Lap ${m.live_lap}`
+                  : m.lap_number != null
+                    ? `After lap ${m.lap_number}`
+                    : "";
+              return `<article class="re-msg${i === 0 ? " re-msg--latest" : ""}">
+        <header class="re-msg__head">${act}<span>${escapeHtml(lap)}</span><span class="re-msg__time">${escapeHtml(m.emitted_utc || "")}</span></header>
+        <pre class="re-msg__body">${escapeHtml(m.text || "")}</pre>
+      </article>`;
+            })
+            .join("");
+        } catch (_error) {
+          reMetaEl.textContent = "Backend unreachable";
+          reMetaEl.className = "re-box__meta re-box__meta--error";
+        }
+      }
+
       setInterval(refreshUdpDiagnostics, 3000);
+      setInterval(refreshRaceEngineer, 2000);
+      refreshRaceEngineer();
       initMockTrackList();
       connect();
     </script>
