@@ -577,6 +577,36 @@
       .re-box__meta--error {
         color: #f1948a;
       }
+      .re-ask {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+      .re-ask input {
+        flex: 1;
+        min-width: 0;
+        border-radius: 8px;
+        border: 1px solid #2d3a55;
+        background: #0e1422;
+        color: inherit;
+        padding: 8px 10px;
+      }
+      .re-ask button, .re-ptt {
+        border: 0;
+        border-radius: 8px;
+        padding: 8px 12px;
+        font-weight: 700;
+        cursor: pointer;
+        color: #fff;
+        background: #1e6b45;
+      }
+      .re-ptt { background: #243044; }
+      .re-ptt.is-live { background: #9b1c1c; }
+      .re-radio-status {
+        margin: 0 0 8px;
+        font-size: 0.78rem;
+        color: var(--muted);
+      }
       .re-box__feed {
         max-height: 420px;
         overflow: auto;
@@ -1118,8 +1148,14 @@
             <span class="label">Race Engineer</span>
             <span id="reMeta" class="re-box__meta re-box__meta--waiting">Waiting for lap...</span>
           </div>
+          <form id="reAskForm" class="re-ask">
+            <input id="reAsk" type="text" maxlength="240" placeholder="Ask the engineer" autocomplete="off" />
+            <button type="button" id="rePtt" class="re-ptt">Hold to talk</button>
+            <button type="submit">Ask</button>
+          </form>
+          <p id="reRadioStatus" class="re-radio-status">Radio stays quiet until something matters. You can ask any lap.</p>
           <div id="reFeed" class="re-box__feed" aria-live="polite">
-            <p class="re-box__empty">Messages appear here when a lap completes while you play.</p>
+            <p class="re-box__empty">Hold the button to ask, or wait for a call that matters.</p>
           </div>
         </article>
         <article class="stat" style="grid-column: 1 / -1">
@@ -1244,6 +1280,7 @@
     </div>
     </div>
 
+    <script src="race-radio.js?v=1"></script>
     <script>
       const API_BASE = "http://localhost:8000";
       const reFeedEl = document.getElementById("reFeed");
@@ -3418,25 +3455,37 @@
 
       async function refreshRaceEngineer() {
         try {
-          const response = await fetch(`${API_BASE}/api/race-engineer/messages`);
-          if (!response.ok) throw new Error(String(response.status));
-          const payload = await response.json();
+          const [msgRes, briefRes] = await Promise.all([
+            fetch(`${API_BASE}/api/race-engineer/messages`),
+            fetch(`${API_BASE}/api/race-engineer/brief`),
+          ]);
+          if (!msgRes.ok) throw new Error(String(msgRes.status));
+          const payload = await msgRes.json();
+          const brief = briefRes.ok ? await briefRes.json() : {};
           const messages = Array.isArray(payload.messages) ? payload.messages : [];
           const last = messages.length ? messages[messages.length - 1] : null;
-          const sig = `${payload.updated_utc || ""}|${messages.length}|${last ? last.emitted_utc || "" : ""}`;
+          const sig = `${payload.updated_utc || ""}|${messages.length}|${last ? last.emitted_utc || "" : ""}|${brief.updated_utc || ""}|${brief.importance || 0}`;
           if (sig === lastReSig) return;
           lastReSig = sig;
+          messages.forEach((m) => {
+            if (window.RaceRadio) RaceRadio.speakIfRadio(m);
+          });
+          const importance = brief && brief.lap != null ? `importance ${brief.importance}` : "";
+          const quiet = brief && brief.lap != null && !brief.speak ? "radio quiet" : "";
           if (!messages.length) {
-            reMetaEl.textContent = "Waiting for lap...";
-            reMetaEl.className = "re-box__meta re-box__meta--waiting";
+            reMetaEl.textContent = [brief && brief.live_lap != null ? `Lap ${brief.live_lap}` : "Waiting for lap...", importance, quiet]
+              .filter(Boolean)
+              .join(" · ");
+            reMetaEl.className = brief && brief.lap != null ? "re-box__meta re-box__meta--live" : "re-box__meta re-box__meta--waiting";
             reFeedEl.innerHTML =
-              '<p class="re-box__empty">Messages appear here when a lap completes while you play.</p>';
+              '<p class="re-box__empty">Hold the button to ask, or wait for a call that matters.</p>';
             return;
           }
           const action = last && last.action ? actionLabel(last.action) : "";
           reMetaEl.textContent = [
-            last && last.live_lap != null ? `Lap ${last.live_lap}` : "",
+            last && last.live_lap != null ? `Lap ${last.live_lap}` : brief && brief.live_lap != null ? `Lap ${brief.live_lap}` : "",
             action,
+            importance,
             payload.updated_utc || "",
           ]
             .filter(Boolean)
@@ -3454,9 +3503,12 @@
                   : m.lap_number != null
                     ? `After lap ${m.lap_number}`
                     : "";
+              const body = Array.isArray(m.lines) && m.lines.length
+                ? m.lines.map((l) => `${l.who === "driver" ? "Driver" : "Engineer"}: ${l.text || ""}`).join("\n")
+                : (m.text || "");
               return `<article class="re-msg${i === 0 ? " re-msg--latest" : ""}">
         <header class="re-msg__head">${act}<span>${escapeHtml(lap)}</span><span class="re-msg__time">${escapeHtml(m.emitted_utc || "")}</span></header>
-        <pre class="re-msg__body">${escapeHtml(m.text || "")}</pre>
+        <pre class="re-msg__body">${escapeHtml(body)}</pre>
       </article>`;
             })
             .join("");
@@ -3469,6 +3521,32 @@
       setInterval(refreshUdpDiagnostics, 3000);
       setInterval(refreshRaceEngineer, 2000);
       refreshRaceEngineer();
+      if (window.RaceRadio) {
+        const reRadioStatus = document.getElementById("reRadioStatus");
+        RaceRadio.setStatusHandler((text) => {
+          if (reRadioStatus) reRadioStatus.textContent = text;
+        });
+        RaceRadio.bindPtt(document.getElementById("rePtt"));
+        const reAskForm = document.getElementById("reAskForm");
+        if (reAskForm) {
+          reAskForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const input = document.getElementById("reAsk");
+            const text = (input.value || "").trim();
+            if (!text) return;
+            input.value = "";
+            if (reRadioStatus) reRadioStatus.textContent = "Asking...";
+            try {
+              await RaceRadio.askText(text);
+              lastReSig = "";
+              refreshRaceEngineer();
+              if (reRadioStatus) reRadioStatus.textContent = "Answered";
+            } catch (_err) {
+              if (reRadioStatus) reRadioStatus.textContent = "Could not reach the engineer";
+            }
+          });
+        }
+      }
       initMockTrackList();
       connect();
     </script>

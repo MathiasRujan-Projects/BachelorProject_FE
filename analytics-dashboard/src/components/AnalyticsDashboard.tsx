@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
   Legend,
   Line,
   LineChart,
@@ -14,13 +15,38 @@ import {
 } from "recharts";
 import { useSessionAnalytics, useSessionList } from "../hooks/useSessionAnalytics";
 import type { SummaryResponse, TSPoint } from "../types";
-import { formatLapTimeMs, sessionListLabel } from "../util/format";
-import { filterByTimeWindow, filterPitMarkers, pitStopMarkers, timeAxisDomain, timeWindowForLap, uniqueLapsDescending } from "../util/lapFilter";
+import { C, MONO, chartMargin, formatRaceClock, gridProps, legendProps, timeLabel, tooltipProps, yAxisProps } from "../util/chartTheme";
+import { formatLapTimeMs, formatSessionDate, sessionListLabel, weatherLabel } from "../util/format";
+import {
+  filterByTimeWindow,
+  filterPitMarkers,
+  pitStopMarkers,
+  timeAxisDomain,
+  timeWindowForLap,
+  uniqueLapsDescending,
+} from "../util/lapFilter";
+import { envelopeDecimate } from "../util/chartDecimate";
+import { breakAtGaps, filterEventsByWindow, toChartEvents } from "../util/raceEvents";
+import { AppShell } from "./AppShell";
+import { Panel, SectionHead, Stat } from "./Panel";
+import { RaceEventLegend, RaceTimeline } from "./RaceEventLegend";
+import { pitLines, raceEventOverlays } from "./RaceEventOverlays";
 import { ThrottleBrakeChart } from "./ThrottleBrakeChart";
 import { timeXAxisProps } from "./TimeXAxis";
 import { TrackMap } from "./TrackMap";
-import { ViewNav } from "./ViewNav";
 import { WeatherSummary } from "./WeatherSummary";
+
+const ERS_LABELS = ["None", "Medium", "Hotlap", "Overtake"];
+const ERS_COLORS = ["#5a6275", C.blue, C.purple, C.yellow];
+
+const SECTIONS = [
+  { id: "section-overview", label: "Overview" },
+  { id: "section-driving", label: "Driving" },
+  { id: "section-tyres", label: "Tyres" },
+  { id: "section-fuel", label: "Fuel & ERS" },
+  { id: "section-laps", label: "Lap performance" },
+  { id: "section-track", label: "Track & summary" },
+];
 
 function buildLapTimePerLap(race: TSPoint[]) {
   const m = new Map<number, number>();
@@ -34,54 +60,69 @@ function buildLapTimePerLap(race: TSPoint[]) {
     .map(([lap, ms]) => ({ lap, lapTimeS: ms / 1000, lapTimeMs: ms }));
 }
 
-function aggregateErsModes(points: TSPoint[]): { mode: string; samples: number }[] {
-  const labels = ["None", "Medium", "Hotlap", "Overtake"];
+function aggregateErsModes(points: TSPoint[]): { mode: string; code: number; samples: number }[] {
   const counts: Record<number, number> = {};
   for (const p of points) {
     const mode = Number(p.ers_deploy_mode ?? 0);
     counts[mode] = (counts[mode] ?? 0) + 1;
   }
   return Object.entries(counts)
-    .map(([k, v]) => ({
-      mode: labels[Number(k)] ?? `Mode ${k}`,
-      samples: v,
-    }))
-    .sort((a, b) => a.mode.localeCompare(b.mode));
+    .map(([k, v]) => ({ mode: ERS_LABELS[Number(k)] ?? `Mode ${k}`, code: Number(k), samples: v }))
+    .sort((a, b) => a.code - b.code);
 }
 
-function ersFromSummary(s: SummaryResponse): { mode: string; samples: number }[] {
-  const labels = ["None", "Medium", "Hotlap", "Overtake"];
+function ersFromSummary(s: SummaryResponse): { mode: string; code: number; samples: number }[] {
   const entries = Object.entries(s.ers_deploy_mode_counts ?? {});
   if (!entries.length) return [];
   return entries
-    .map(([k, v]) => ({
-      mode: labels[Number(k)] ?? `Mode ${k}`,
-      samples: Number(v),
-    }))
-    .filter((x) => x.samples > 0);
+    .map(([k, v]) => ({ mode: ERS_LABELS[Number(k)] ?? `Mode ${k}`, code: Number(k), samples: Number(v) }))
+    .filter((x) => x.samples > 0)
+    .sort((a, b) => a.code - b.code);
 }
 
 function scrollTo(id: string) {
   document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
+function sessionFromHash(): string | null {
+  const m = window.location.hash.match(/^#\/?charts\/(-?\d+)/i);
+  return m ? m[1] : null;
+}
+
 export function AnalyticsDashboard() {
   const { sessions, loading: loadingList, error: listError, reload } = useSessionList();
-  const [sessionUid, setSessionUid] = useState<string | null>(null);
+  const [sessionUid, setSessionUid] = useState<string | null>(sessionFromHash);
   const [lapFilter, setLapFilter] = useState<number | "all">("all");
   const { data, loading, error } = useSessionAnalytics(sessionUid);
+
+  useEffect(() => {
+    const hash = sessionUid ? `#charts/${sessionUid}` : "#charts";
+    if (window.location.hash !== hash) window.history.replaceState(null, "", hash);
+  }, [sessionUid]);
 
   const raceRaw = data?.race.points ?? [];
   const tw = useMemo(() => timeWindowForLap(raceRaw, lapFilter), [raceRaw, lapFilter]);
 
-  const driver = useMemo(() => filterByTimeWindow(data?.driver.points ?? [], tw), [data, tw]);
-  const tyre = useMemo(() => filterByTimeWindow(data?.tyre.points ?? [], tw), [data, tw]);
-  const strategy = useMemo(() => filterByTimeWindow(data?.strategy.points ?? [], tw), [data, tw]);
-  const race = useMemo(() => filterByTimeWindow(raceRaw, tw), [raceRaw, tw]);
+  const driver = useMemo(() => breakAtGaps(filterByTimeWindow(data?.driver.points ?? [], tw)), [data, tw]);
+  const tyre = useMemo(() => breakAtGaps(filterByTimeWindow(data?.tyre.points ?? [], tw)), [data, tw]);
+  const strategy = useMemo(() => breakAtGaps(filterByTimeWindow(data?.strategy.points ?? [], tw)), [data, tw]);
+  const race = useMemo(() => breakAtGaps(filterByTimeWindow(raceRaw, tw)), [raceRaw, tw]);
   const motion = useMemo(() => filterByTimeWindow(data?.motion.points ?? [], tw), [data, tw]);
+  const driverView = useMemo(() => envelopeDecimate(driver), [driver]);
+  const tyreView = useMemo(() => envelopeDecimate(tyre), [tyre]);
+  const strategyView = useMemo(() => envelopeDecimate(strategy), [strategy]);
+  const raceView = useMemo(() => envelopeDecimate(race), [race]);
   const xDomain = useMemo(() => timeAxisDomain(tw, driver.length ? driver : race), [tw, driver, race]);
   const pitTsAll = useMemo(() => pitStopMarkers(raceRaw), [raceRaw]);
   const pitTs = useMemo(() => filterPitMarkers(pitTsAll, tw), [pitTsAll, tw]);
+  const allEvents = useMemo(() => {
+    const origin = data?.driver.time_origin_session_time ?? data?.race.time_origin_session_time ?? 0;
+    return toChartEvents(data?.events.periods ?? [], data?.events.markers ?? [], origin);
+  }, [data]);
+  const chartEvents = useMemo(
+    () => filterEventsByWindow(allEvents.periods, allEvents.markers, tw),
+    [allEvents, tw],
+  );
 
   const lapOptions = useMemo(() => uniqueLapsDescending(raceRaw), [raceRaw]);
   const lapTimeData = useMemo(() => buildLapTimePerLap(raceRaw), [raceRaw]);
@@ -92,446 +133,400 @@ export function AnalyticsDashboard() {
     return aggregateErsModes(data.strategy.points);
   }, [data]);
 
-  const positionMissing =
-    race.length > 0 && race.every((p) => Number(p.position) === 0);
-  const deltaMissing =
-    race.length > 0 && race.every((p) => Number(p.delta_to_leader) === 0);
-  const bestMs = data?.summary.best_lap_ms ?? null;
-  const fastestLapNum = data?.summary.fastest_lap_number ?? null;
-
+  const positionMissing = race.length > 0 && race.every((p) => p.position == null || Number(p.position) === 0);
+  const deltaMissing = race.length > 0 && race.every((p) => p.delta_to_leader == null || Number(p.delta_to_leader) === 0);
+  const summary = data?.summary;
+  const bestMs = summary?.best_lap_ms ?? null;
+  const fastestLapNum = summary?.fastest_lap_number ?? null;
   const selectedMeta = sessions.find((s) => s.session_uid === sessionUid);
+  const span = selectedMeta ? selectedMeta.session_time_end - selectedMeta.session_time_start : null;
+  const charts = (key: string) => [...pitLines(pitTs, key), ...raceEventOverlays(chartEvents.periods, chartEvents.markers)];
+
+  const strip = [
+    { k: "Circuit", v: summary?.track_name ?? "—" },
+    {
+      k: "Laps",
+      v: summary ? `${summary.max_lap_number_seen}${summary.total_laps_configured ? ` / ${summary.total_laps_configured}` : ""}` : "—",
+      mono: true,
+    },
+    { k: "Best lap", v: formatLapTimeMs(bestMs), mono: true },
+    { k: "Weather", v: summary ? weatherLabel(summary.weather) : "—" },
+    {
+      k: "Track / Air",
+      v: summary ? `${summary.track_temperature_c}° / ${summary.air_temperature_c}°` : "—",
+      mono: true,
+    },
+  ];
+
+  const controls = (
+    <>
+      <label className="field">
+        <span>Session</span>
+        <select
+          className="input"
+          value={sessionUid ?? ""}
+          onChange={(e) => {
+            setSessionUid(e.target.value || null);
+            setLapFilter("all");
+          }}
+        >
+          <option value="">— Select a session —</option>
+          {sessions.map((s) => (
+            <option key={s.session_uid} value={s.session_uid}>
+              {sessionListLabel(s)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="field field--lap">
+        <span>Lap</span>
+        <select
+          className="input"
+          value={lapFilter === "all" ? "all" : String(lapFilter)}
+          onChange={(e) => setLapFilter(e.target.value === "all" ? "all" : Number(e.target.value))}
+          disabled={!sessionUid || !lapOptions.length}
+        >
+          <option value="all">All laps</option>
+          {lapOptions.map((ln) => (
+            <option key={ln} value={ln}>
+              Lap {ln}
+            </option>
+          ))}
+        </select>
+      </label>
+      {lapFilter !== "all" ? (
+        <button type="button" className="pill-btn pill-btn--on" onClick={() => setLapFilter("all")}>
+          Lap {lapFilter} <span aria-hidden>×</span>
+        </button>
+      ) : null}
+      <nav className="jump" aria-label="Sections">
+        {SECTIONS.map((s) => (
+          <button key={s.id} type="button" onClick={() => scrollTo(s.id)} disabled={!data}>
+            {s.label}
+          </button>
+        ))}
+      </nav>
+      <div className="control-status">
+        {loadingList ? <span className="status-pill">Loading sessions…</span> : null}
+        {sessionUid && loading ? <span className="status-pill status-pill--busy">Loading telemetry…</span> : null}
+        {listError ? (
+          <span className="status-pill status-pill--bad">
+            {listError}
+            <button type="button" onClick={() => void reload()}>
+              Retry
+            </button>
+          </span>
+        ) : null}
+      </div>
+    </>
+  );
 
   return (
-    <div className="analytics-shell">
-      <aside className="analytics-sidebar">
-        <div>
-          <h1>Session analytics</h1>
-          <p className="muted">Post-session charts from stored telemetry.</p>
+    <AppShell view="charts" subtitle="Session analytics" strip={strip} controls={controls}>
+      {!sessionUid && (
+        <div className="empty-state">
+          <span className="empty-f1" />
+          <h2>Pick a session</h2>
+          <p>Choose a stored race from the session menu above to load its telemetry.</p>
         </div>
+      )}
+      {sessionUid && error && <div className="banner banner--bad">{error}</div>}
 
-        <ViewNav current="charts" />
+      {data && summary && (
+        <>
+          <SectionHead
+            id="section-overview"
+            title="Session overview"
+            sub={selectedMeta ? `${summary.track_name} · ${formatSessionDate(selectedMeta.first_seen_at)}` : summary.track_name}
+          />
+          <div className="grid grid--overview">
+            <Panel title="Race summary" className="hero-panel">
+              <div className="hero-track">
+                <span className="hero-track__name">{summary.track_name}</span>
+                <span className="hero-track__meta mono">
+                  {summary.track_length_m ? `${(summary.track_length_m / 1000).toFixed(3)} km` : "Length n/a"}
+                  {" · "}
+                  {summary.max_lap_number_seen} laps
+                </span>
+              </div>
+              <div className="stats">
+                <Stat label="Best lap" value={formatLapTimeMs(bestMs)} tone="best" />
+                <Stat label="Avg lap" value={formatLapTimeMs(summary.average_lap_ms)} />
+                <Stat label="Fastest lap" value={fastestLapNum != null ? `L${fastestLapNum}` : "—"} />
+                <Stat label="Pit stops" value={summary.pit_stops} />
+                <Stat label="Session span" value={span != null ? formatRaceClock(span) : "—"} />
+                <Stat label="Track / Air" value={`${summary.track_temperature_c}° / ${summary.air_temperature_c}°`} />
+              </div>
+              <WeatherSummary weather={summary.weather} timeline={summary.weather_timeline} />
+            </Panel>
 
-        <div>
-          <label className="muted" htmlFor="sess">
-            Session
-          </label>
-          <select
-            id="sess"
-            className="input"
-            value={sessionUid ?? ""}
-            onChange={(e) => {
-              const v = e.target.value;
-              setSessionUid(v || null);
-              setLapFilter("all");
-            }}
+            <Panel
+              title="Race control"
+              tag={<span className="panel-tag">{lapFilter === "all" ? "Click a lap to zoom" : `Lap ${lapFilter}`}</span>}
+            >
+              <RaceTimeline
+                race={raceRaw}
+                periods={allEvents.periods}
+                markers={allEvents.markers}
+                pitTs={pitTsAll}
+                selectedLap={lapFilter}
+                onSelectLap={setLapFilter}
+              />
+              <RaceEventLegend periods={allEvents.periods} markers={allEvents.markers} hasPits={pitTsAll.length > 0} />
+            </Panel>
+          </div>
+
+          <SectionHead
+            id="section-driving"
+            title="Driving analysis"
+            sub={
+              lapFilter === "all"
+                ? "Whole race, time from lights out. Shaded bands are flags, safety cars and red flags."
+                : `Zoomed to lap ${lapFilter}.`
+            }
+          />
+          <ThrottleBrakeChart
+            driver={driver}
+            pitTs={pitTs}
+            xDomain={xDomain}
+            events={chartEvents}
+            sessionUid={sessionUid}
+            vehicleIdx={data.driver.vehicle_idx}
+            timeOrigin={data.driver.time_origin_session_time}
+          />
+          <div className="grid grid--2">
+            <Panel title="Speed" tag={<span className="panel-tag mono">km/h</span>}>
+              <ResponsiveContainer width="100%" height={240}>
+                <LineChart data={driverView} margin={chartMargin}>
+                  <CartesianGrid {...gridProps} />
+                  <XAxis {...timeXAxisProps(xDomain)} />
+                  <YAxis {...yAxisProps} />
+                  <Tooltip {...tooltipProps} labelFormatter={timeLabel} />
+                  {charts("s")}
+                  <Line type="linear" dataKey="speed" name="Speed" stroke={C.speed} dot={false} strokeWidth={1.6} isAnimationActive={false} />
+                </LineChart>
+              </ResponsiveContainer>
+            </Panel>
+            <Panel title="Steering" tag={<span className="panel-tag mono">−1 … 1</span>}>
+              <ResponsiveContainer width="100%" height={240}>
+                <LineChart data={driverView} margin={chartMargin}>
+                  <CartesianGrid {...gridProps} />
+                  <XAxis {...timeXAxisProps(xDomain)} />
+                  <YAxis {...yAxisProps} />
+                  <Tooltip {...tooltipProps} labelFormatter={timeLabel} />
+                  {charts("st")}
+                  <ReferenceLine y={0} stroke="#3a4255" />
+                  <Line type="linear" dataKey="steer" name="Steer" stroke={C.steer} dot={false} strokeWidth={1.4} isAnimationActive={false} />
+                </LineChart>
+              </ResponsiveContainer>
+            </Panel>
+          </div>
+
+          <SectionHead id="section-tyres" title="Tyre analysis" sub="Wear and surface temperature per corner." />
+          <div className="grid grid--2">
+            <Panel title="Tyre wear" tag={<span className="panel-tag mono">%</span>}>
+              <ResponsiveContainer width="100%" height={280}>
+                <LineChart data={tyreView} margin={chartMargin}>
+                  <CartesianGrid {...gridProps} />
+                  <XAxis {...timeXAxisProps(xDomain)} />
+                  <YAxis {...yAxisProps} />
+                  <Tooltip {...tooltipProps} labelFormatter={timeLabel} formatter={(v: number) => `${Number(v).toFixed(1)}%`} />
+                  <Legend {...legendProps} />
+                  {charts("w")}
+                  <Line type="linear" dataKey="tyre_wear_fl" name="FL" stroke={C.tyre.FL} dot={false} isAnimationActive={false} />
+                  <Line type="linear" dataKey="tyre_wear_fr" name="FR" stroke={C.tyre.FR} dot={false} isAnimationActive={false} />
+                  <Line type="linear" dataKey="tyre_wear_rl" name="RL" stroke={C.tyre.RL} dot={false} isAnimationActive={false} />
+                  <Line type="linear" dataKey="tyre_wear_rr" name="RR" stroke={C.tyre.RR} dot={false} isAnimationActive={false} />
+                </LineChart>
+              </ResponsiveContainer>
+            </Panel>
+            <Panel title="Surface temperature" tag={<span className="panel-tag mono">°C</span>}>
+              <ResponsiveContainer width="100%" height={280}>
+                <LineChart data={tyreView} margin={chartMargin}>
+                  <CartesianGrid {...gridProps} />
+                  <XAxis {...timeXAxisProps(xDomain)} />
+                  <YAxis {...yAxisProps} />
+                  <Tooltip {...tooltipProps} labelFormatter={timeLabel} formatter={(v: number) => `${Math.round(Number(v))}°C`} />
+                  <Legend {...legendProps} />
+                  {charts("tt")}
+                  <Line type="linear" dataKey="tyre_temp_surface_fl" name="FL" stroke={C.tyre.FL} dot={false} strokeWidth={1.2} isAnimationActive={false} />
+                  <Line type="linear" dataKey="tyre_temp_surface_fr" name="FR" stroke={C.tyre.FR} dot={false} strokeWidth={1.2} isAnimationActive={false} />
+                  <Line type="linear" dataKey="tyre_temp_surface_rl" name="RL" stroke={C.tyre.RL} dot={false} strokeWidth={1.2} isAnimationActive={false} />
+                  <Line type="linear" dataKey="tyre_temp_surface_rr" name="RR" stroke={C.tyre.RR} dot={false} strokeWidth={1.2} isAnimationActive={false} />
+                </LineChart>
+              </ResponsiveContainer>
+            </Panel>
+          </div>
+
+          <SectionHead id="section-fuel" title="Fuel & ERS" sub="Tank level, energy store and how long each deployment mode was used." />
+          <div className="grid grid--3">
+            <Panel title="Fuel in tank" tag={<span className="panel-tag mono">kg</span>}>
+              <ResponsiveContainer width="100%" height={240}>
+                <LineChart data={strategyView} margin={chartMargin}>
+                  <CartesianGrid {...gridProps} />
+                  <XAxis {...timeXAxisProps(xDomain)} />
+                  <YAxis {...yAxisProps} />
+                  <Tooltip {...tooltipProps} labelFormatter={timeLabel} formatter={(v: number) => `${Number(v).toFixed(2)} kg`} />
+                  {charts("f")}
+                  <Line type="linear" dataKey="fuel_in_tank" name="Fuel" stroke={C.orange} dot={false} strokeWidth={2} isAnimationActive={false} />
+                </LineChart>
+              </ResponsiveContainer>
+            </Panel>
+            <Panel title="ERS store" tag={<span className="panel-tag mono">MJ</span>}>
+              <ResponsiveContainer width="100%" height={240}>
+                <LineChart data={strategyView} margin={chartMargin}>
+                  <CartesianGrid {...gridProps} />
+                  <XAxis {...timeXAxisProps(xDomain)} />
+                  <YAxis {...yAxisProps} tickFormatter={(v) => (Number(v) / 1e6).toFixed(1)} />
+                  <Tooltip {...tooltipProps} labelFormatter={timeLabel} formatter={(v: number) => `${(Number(v) / 1e6).toFixed(2)} MJ`} />
+                  {charts("e")}
+                  <Line type="linear" dataKey="ers_energy" name="ERS" stroke={C.purple} dot={false} strokeWidth={1.6} isAnimationActive={false} />
+                </LineChart>
+              </ResponsiveContainer>
+            </Panel>
+            <Panel title="ERS deploy mode" tag={<span className="panel-tag">Samples</span>}>
+              <ResponsiveContainer width="100%" height={240}>
+                <BarChart data={ersBars} margin={chartMargin}>
+                  <CartesianGrid {...gridProps} />
+                  <XAxis dataKey="mode" stroke={C.axis} tickLine={false} tick={{ fill: C.tick, fontSize: 11, fontWeight: 700 }} />
+                  <YAxis {...yAxisProps} />
+                  <Tooltip {...tooltipProps} cursor={{ fill: "rgba(255,255,255,0.04)" }} />
+                  <Bar dataKey="samples" name="Samples" radius={[6, 6, 0, 0]} isAnimationActive={false}>
+                    {ersBars.map((b) => (
+                      <Cell key={b.code} fill={ERS_COLORS[b.code] ?? C.tick} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </Panel>
+          </div>
+
+          <SectionHead id="section-laps" title="Lap performance" sub="Lap times, gap to the leader and race position." />
+          <Panel
+            title="Lap time"
+            className="panel--wide"
+            tag={
+              <div className="legend">
+                <span><i style={{ background: C.red }} />Lap time</span>
+                <span><i style={{ background: C.purple }} />Fastest lap</span>
+              </div>
+            }
           >
-            <option value="">— Select —</option>
-            {sessions.map((s) => (
-              <option key={s.session_uid} value={s.session_uid}>
-                {sessionListLabel(s)}
-              </option>
-            ))}
-          </select>
-          {loadingList && <p className="muted">Loading sessions…</p>}
-          {listError && (
-            <p className="muted" style={{ color: "#f5b7b1" }}>
-              {listError}{" "}
-              <button
-                type="button"
-                style={{
-                  marginTop: 6,
-                  padding: "6px 10px",
-                  borderRadius: 8,
-                  border: "1px solid #2a3346",
-                  background: "#1c2230",
-                  color: "#e8ecf7",
-                  cursor: "pointer",
-                  fontSize: "0.8rem",
-                }}
-                onClick={() => void reload()}
-              >
-                Retry
-              </button>
-            </p>
-          )}
-        </div>
-
-        <div>
-          <label className="muted" htmlFor="lap">
-            Lap filter
-          </label>
-          <select
-            id="lap"
-            className="input"
-            value={lapFilter === "all" ? "all" : String(lapFilter)}
-            onChange={(e) => {
-              const v = e.target.value;
-              setLapFilter(v === "all" ? "all" : Number(v));
-            }}
-            disabled={!sessionUid || !lapOptions.length}
-          >
-            <option value="all">All laps</option>
-            {lapOptions.map((ln) => (
-              <option key={ln} value={ln}>
-                Lap {ln}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <nav className="analytics-nav" aria-label="Sections">
-          <button type="button" onClick={() => scrollTo("analytics-header")}>
-            Header
-          </button>
-          <button type="button" onClick={() => scrollTo("section-driving")}>
-            Driving
-          </button>
-          <button type="button" onClick={() => scrollTo("section-tyres")}>
-            Tyres
-          </button>
-          <button type="button" onClick={() => scrollTo("section-fuel")}>
-            Fuel &amp; ERS
-          </button>
-          <button type="button" onClick={() => scrollTo("section-laps")}>
-            Lap performance
-          </button>
-          <button type="button" onClick={() => scrollTo("section-track")}>
-            Track map
-          </button>
-          <button type="button" onClick={() => scrollTo("section-summary")}>
-            Summary
-          </button>
-        </nav>
-
-        <a className="live-link" href="/">
-          ← Live telemetry
-        </a>
-      </aside>
-
-      <main className="analytics-main">
-        {!sessionUid && (
-          <div className="loading-banner">Select a session from the left to load time-series data.</div>
-        )}
-        {sessionUid && loading && <div className="loading-banner">Loading telemetry series…</div>}
-        {sessionUid && error && <div className="error-banner">{error}</div>}
-
-        {data && (
-          <>
-            <section className="section" id="analytics-header">
-              <h2>Session overview</h2>
-              <p className="sub">Track, conditions, and headline lap stats.</p>
-              <div className="summary-grid">
-                <div className="summary-tile">
-                  <div className="k">Track</div>
-                  <div className="v">{data.summary.track_name}</div>
-                </div>
-                <div className="summary-tile">
-                  <div className="k">Length</div>
-                  <div className="v">{data.summary.track_length_m} m</div>
-                </div>
-                <div className="summary-tile">
-                  <div className="k">Laps (max seen)</div>
-                  <div className="v">{data.summary.max_lap_number_seen}</div>
-                </div>
-                <WeatherSummary weather={data.summary.weather} timeline={data.summary.weather_timeline} />
-                <div className="summary-tile">
-                  <div className="k">Track / Air °C</div>
-                  <div className="v">
-                    {data.summary.track_temperature_c} / {data.summary.air_temperature_c}
-                  </div>
-                </div>
-                <div className="summary-tile">
-                  <div className="k">Best lap</div>
-                  <div className="v">{formatLapTimeMs(data.summary.best_lap_ms)}</div>
-                </div>
-                <div className="summary-tile">
-                  <div className="k">Avg lap</div>
-                  <div className="v">{formatLapTimeMs(data.summary.average_lap_ms)}</div>
-                </div>
-                {selectedMeta && (
-                  <div className="summary-tile">
-                    <div className="k">Session span (game time)</div>
-                    <div className="v">
-                      {(selectedMeta.session_time_end - selectedMeta.session_time_start).toFixed(1)}s
-                    </div>
-                  </div>
+            <ResponsiveContainer width="100%" height={280}>
+              <LineChart data={lapTimeData} margin={chartMargin}>
+                <CartesianGrid {...gridProps} />
+                <XAxis
+                  dataKey="lap"
+                  stroke={C.axis}
+                  tickLine={false}
+                  tick={{ fill: C.tick, fontSize: 11, fontFamily: MONO }}
+                  tickFormatter={(v) => `L${v}`}
+                />
+                <YAxis {...yAxisProps} width={64} domain={["auto", "auto"]} tickFormatter={(v) => formatLapTimeMs(Number(v) * 1000).replace(/^00:/, "")} />
+                <Tooltip
+                  {...tooltipProps}
+                  formatter={(v: number) => [formatLapTimeMs(Number(v) * 1000), "Lap time"]}
+                  labelFormatter={(lap) => `Lap ${lap}`}
+                />
+                {fastestLapNum != null && (
+                  <ReferenceLine x={fastestLapNum} stroke={C.purple} strokeDasharray="6 4" />
                 )}
-              </div>
-            </section>
+                {lapFilter !== "all" && <ReferenceLine x={lapFilter} stroke={C.text} strokeOpacity={0.5} />}
+                <Line
+                  type="monotone"
+                  dataKey="lapTimeS"
+                  stroke={C.red}
+                  strokeWidth={2}
+                  isAnimationActive={false}
+                  dot={(props: { cx?: number; cy?: number; payload?: { lap: number } }) => {
+                    const fastest = props.payload?.lap === fastestLapNum;
+                    return (
+                      <circle
+                        key={`dot-${props.payload?.lap}`}
+                        cx={props.cx}
+                        cy={props.cy}
+                        r={fastest ? 5 : 3}
+                        fill={fastest ? C.purple : "#0b0d12"}
+                        stroke={fastest ? C.purple : C.red}
+                        strokeWidth={2}
+                      />
+                    );
+                  }}
+                  activeDot={{ r: 6, fill: C.red, stroke: "#fff" }}
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          </Panel>
+          <div className="grid grid--2">
+            <Panel title="Gap to leader" tag={<span className="panel-tag mono">ms</span>}>
+              {deltaMissing ? (
+                <p className="panel-note">
+                  Every sample in this session is 0 ms: the gap was read from the wrong car slot. Lap times are still
+                  yours, and newer sessions record your gap.
+                </p>
+              ) : null}
+              <ResponsiveContainer width="100%" height={240}>
+                <LineChart data={raceView} margin={chartMargin}>
+                  <CartesianGrid {...gridProps} />
+                  <XAxis {...timeXAxisProps(xDomain)} />
+                  <YAxis {...yAxisProps} width={60} />
+                  <Tooltip {...tooltipProps} labelFormatter={timeLabel} />
+                  {charts("d")}
+                  <Line type="linear" dataKey="delta_to_leader" name="Gap" stroke={C.pink} dot={false} strokeWidth={1.8} isAnimationActive={false} />
+                </LineChart>
+              </ResponsiveContainer>
+            </Panel>
+            <Panel title="Position" tag={<span className="panel-tag">P1 at top</span>}>
+              {positionMissing ? (
+                <p className="panel-note">
+                  Every sample in this session is position 0, so the line cannot move. Newer sessions keep your race
+                  position.
+                </p>
+              ) : null}
+              <ResponsiveContainer width="100%" height={240}>
+                <LineChart data={raceView} margin={chartMargin}>
+                  <CartesianGrid {...gridProps} />
+                  <XAxis {...timeXAxisProps(xDomain)} />
+                  <YAxis
+                    {...yAxisProps}
+                    reversed
+                    domain={[1, 22]}
+                    allowDataOverflow
+                    ticks={[1, 5, 10, 15, 20]}
+                    tickFormatter={(v) => `P${v}`}
+                  />
+                  <Tooltip {...tooltipProps} labelFormatter={timeLabel} formatter={(v: number) => `P${v}`} />
+                  {charts("pos")}
+                  <Line type="stepAfter" dataKey="position" name="Position" stroke={C.green} dot={false} strokeWidth={2} isAnimationActive={false} />
+                </LineChart>
+              </ResponsiveContainer>
+            </Panel>
+          </div>
 
-            <section className="section" id="section-driving">
-              <h2>Driving analysis</h2>
-              <p className="sub">
-                {lapFilter === "all"
-                  ? "Throttle, brake, speed, steering — time aligned to session start (t=0)."
-                  : `Zoomed to lap ${lapFilter}. Time axis is that lap only, not the whole session.`}
-              </p>
-
-              <ThrottleBrakeChart driver={driver} pitTs={pitTs} xDomain={xDomain} />
-
-              <div className="chart-card">
-                <h3>Speed</h3>
-                <ResponsiveContainer width="100%" height={260}>
-                  <LineChart data={driver} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#2a3346" />
-                    <XAxis {...timeXAxisProps(xDomain)} />
-                    <YAxis stroke="#8b95a8" fontSize={11} />
-                    <Tooltip contentStyle={{ background: "#151a24", border: "1px solid #2a3346" }} />
-                    {pitTs.map((x) => (
-                      <ReferenceLine key={`s-${x}`} x={x} stroke="#6c9eff" strokeDasharray="4 4" />
-                    ))}
-                    <Line type="monotone" dataKey="speed" stroke="#ff5b3d" dot={false} strokeWidth={2} />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-
-              <div className="chart-card">
-                <h3>Steering</h3>
-                <ResponsiveContainer width="100%" height={260}>
-                  <LineChart data={driver} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#2a3346" />
-                    <XAxis {...timeXAxisProps(xDomain)} />
-                    <YAxis stroke="#8b95a8" fontSize={11} />
-                    <Tooltip contentStyle={{ background: "#151a24", border: "1px solid #2a3346" }} />
-                    {pitTs.map((x) => (
-                      <ReferenceLine key={`st-${x}`} x={x} stroke="#6c9eff" strokeDasharray="4 4" />
-                    ))}
-                    <Line type="monotone" dataKey="steer" stroke="#a78bfa" dot={false} strokeWidth={2} />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-            </section>
-
-            <section className="section" id="section-tyres">
-              <h2>Tyre analysis</h2>
-              <p className="sub">Wear and surface temperature (null gaps when samples missing).</p>
-              <div className="chart-card">
-                <h3>Tyre wear (%)</h3>
-                <ResponsiveContainer width="100%" height={300}>
-                  <LineChart data={tyre} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#2a3346" />
-                    <XAxis {...timeXAxisProps(xDomain)} />
-                    <YAxis stroke="#8b95a8" fontSize={11} />
-                    <Tooltip contentStyle={{ background: "#151a24", border: "1px solid #2a3346" }} />
-                    <Legend />
-                    <Line type="monotone" dataKey="tyre_wear_fl" name="FL" stroke="#fbbf24" dot={false} connectNulls />
-                    <Line type="monotone" dataKey="tyre_wear_fr" name="FR" stroke="#f59e0b" dot={false} connectNulls />
-                    <Line type="monotone" dataKey="tyre_wear_rl" name="RL" stroke="#38bdf8" dot={false} connectNulls />
-                    <Line type="monotone" dataKey="tyre_wear_rr" name="RR" stroke="#22d3ee" dot={false} connectNulls />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-              <div className="chart-card">
-                <h3>Surface temperature (°C)</h3>
-                <ResponsiveContainer width="100%" height={300}>
-                  <LineChart data={tyre} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#2a3346" />
-                    <XAxis {...timeXAxisProps(xDomain)} />
-                    <YAxis stroke="#8b95a8" fontSize={11} />
-                    <Tooltip contentStyle={{ background: "#151a24", border: "1px solid #2a3346" }} />
-                    <Legend />
-                    <Line
-                      type="monotone"
-                      dataKey="tyre_temp_surface_fl"
-                      name="FL"
-                      stroke="#fbbf24"
-                      dot={false}
-                      connectNulls
-                    />
-                    <Line
-                      type="monotone"
-                      dataKey="tyre_temp_surface_fr"
-                      name="FR"
-                      stroke="#f59e0b"
-                      dot={false}
-                      connectNulls
-                    />
-                    <Line
-                      type="monotone"
-                      dataKey="tyre_temp_surface_rl"
-                      name="RL"
-                      stroke="#38bdf8"
-                      dot={false}
-                      connectNulls
-                    />
-                    <Line
-                      type="monotone"
-                      dataKey="tyre_temp_surface_rr"
-                      name="RR"
-                      stroke="#22d3ee"
-                      dot={false}
-                      connectNulls
-                    />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-            </section>
-
-            <section className="section" id="section-fuel">
-              <h2>Fuel &amp; ERS</h2>
-              <p className="sub">Tank level, energy store, deployment mode sample counts.</p>
-              <div className="chart-card">
-                <h3>Fuel in tank</h3>
-                <ResponsiveContainer width="100%" height={260}>
-                  <LineChart data={strategy} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#2a3346" />
-                    <XAxis {...timeXAxisProps(xDomain)} />
-                    <YAxis stroke="#8b95a8" fontSize={11} />
-                    <Tooltip contentStyle={{ background: "#151a24", border: "1px solid #2a3346" }} />
-                    {pitTs.map((x) => (
-                      <ReferenceLine key={`f-${x}`} x={x} stroke="#6c9eff" strokeDasharray="4 4" />
-                    ))}
-                    <Line type="monotone" dataKey="fuel_in_tank" stroke="#34d399" dot={false} strokeWidth={2} />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-              <div className="chart-card">
-                <h3>ERS energy (J)</h3>
-                <ResponsiveContainer width="100%" height={260}>
-                  <LineChart data={strategy} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#2a3346" />
-                    <XAxis {...timeXAxisProps(xDomain)} />
-                    <YAxis stroke="#8b95a8" fontSize={11} />
-                    <Tooltip contentStyle={{ background: "#151a24", border: "1px solid #2a3346" }} />
-                    <Line type="monotone" dataKey="ers_energy" stroke="#60a5fa" dot={false} strokeWidth={2} />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-              <div className="chart-card">
-                <h3>ERS deploy mode (samples)</h3>
-                <ResponsiveContainer width="100%" height={280}>
-                  <BarChart data={ersBars} margin={{ top: 8, right: 16, left: 0, bottom: 32 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#2a3346" />
-                    <XAxis dataKey="mode" stroke="#8b95a8" fontSize={11} />
-                    <YAxis stroke="#8b95a8" fontSize={11} />
-                    <Tooltip contentStyle={{ background: "#151a24", border: "1px solid #2a3346" }} />
-                    <Bar dataKey="samples" fill="#6c9eff" radius={[6, 6, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </section>
-
-            <section className="section" id="section-laps">
-              <h2>Lap performance</h2>
-              <p className="sub">Lap times per lap number, gap to leader, race position vs time.</p>
-              <div className="chart-card">
-                <h3>Lap time (completed laps)</h3>
-                <ResponsiveContainer width="100%" height={300}>
-                  <LineChart data={lapTimeData} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#2a3346" />
-                    <XAxis dataKey="lap" stroke="#8b95a8" fontSize={11} />
-                    <YAxis stroke="#8b95a8" fontSize={11} domain={["auto", "auto"]} />
-                    <Tooltip
-                      contentStyle={{ background: "#151a24", border: "1px solid #2a3346" }}
-                      formatter={(v: number) => [`${Number(v).toFixed(3)} s`, "Lap time"]}
-                      labelFormatter={(lap) => `Lap ${lap}`}
-                    />
-                    {fastestLapNum != null && (
-                      <ReferenceLine x={fastestLapNum} stroke="#fbbf24" strokeDasharray="6 4" />
-                    )}
-                    <Line type="monotone" dataKey="lapTimeS" stroke="#ff5b3d" dot strokeWidth={2} />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-              <div className="chart-card">
-                <h3>Delta to leader (ms)</h3>
-                {deltaMissing ? (
-                  <p className="sub">
-                    Every sample in this session is 0 ms. The gap was taken from the last car slot in the
-                    lap packet, not from your car. Lap times above are still yours. A new session records
-                    your gap.
-                  </p>
-                ) : null}
-                <ResponsiveContainer width="100%" height={260}>
-                  <LineChart data={race} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#2a3346" />
-                    <XAxis {...timeXAxisProps(xDomain)} />
-                    <YAxis stroke="#8b95a8" fontSize={11} />
-                    <Tooltip contentStyle={{ background: "#151a24", border: "1px solid #2a3346" }} />
-                    {pitTs.map((x) => (
-                      <ReferenceLine key={`d-${x}`} x={x} stroke="#6c9eff" strokeDasharray="4 4" />
-                    ))}
-                    <Line type="monotone" dataKey="delta_to_leader" stroke="#f472b6" dot={false} strokeWidth={2} />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-              <div className="chart-card">
-                <h3>Position vs time</h3>
-                {positionMissing ? (
-                  <p className="sub">
-                    Every sample in this session is position 0, so the line cannot move. P1 is the top of
-                    the scale. A new session keeps your race position.
-                  </p>
-                ) : null}
-                <ResponsiveContainer width="100%" height={260}>
-                  <LineChart data={race} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#2a3346" />
-                    <XAxis {...timeXAxisProps(xDomain)} />
-                    <YAxis
-                      reversed
-                      domain={[1, 20]}
-                      allowDataOverflow
-                      ticks={[1, 5, 10, 15, 20]}
-                      stroke="#8b95a8"
-                      fontSize={11}
-                    />
-                    <Tooltip contentStyle={{ background: "#151a24", border: "1px solid #2a3346" }} />
-                    {pitTs.map((x) => (
-                      <ReferenceLine key={`pos-${x}`} x={x} stroke="#6c9eff" strokeDasharray="4 4" />
-                    ))}
-                    <Line type="monotone" dataKey="position" stroke="#a3e635" dot={false} strokeWidth={2} />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-            </section>
-
-            <section className="section" id="section-track">
-              <h2>Track map</h2>
-              <p className="sub">Racing line from car motion (X/Z). Respects lap filter when set.</p>
+          <SectionHead id="section-track" title="Track & summary" sub="Racing line from car motion and derived race metrics." />
+          <div className="grid grid--track">
+            <Panel title="Track map" tag={<span className="panel-tag">{lapFilter === "all" ? "Whole race" : `Lap ${lapFilter}`}</span>}>
               <TrackMap points={motion} />
-            </section>
-
-            <section className="section" id="section-summary">
-              <h2>Summary</h2>
-              <p className="sub">Derived metrics (approximate where telemetry lacks lap-boundary sync).</p>
-              <div className="summary-grid">
-                <div className="summary-tile">
-                  <div className="k">Best lap</div>
-                  <div className="v">{formatLapTimeMs(bestMs)}</div>
-                </div>
-                <div className="summary-tile">
-                  <div className="k">Average lap</div>
-                  <div className="v">{formatLapTimeMs(data.summary.average_lap_ms)}</div>
-                </div>
-                <div className="summary-tile">
-                  <div className="k">Tyre wear rate</div>
-                  <div className="v">
-                    {data.summary.tyre_wear_rate_avg_per_hour != null
-                      ? `${data.summary.tyre_wear_rate_avg_per_hour} %/h`
-                      : "—"}
-                  </div>
-                </div>
-                <div className="summary-tile">
-                  <div className="k">Fuel / lap (approx)</div>
-                  <div className="v">
-                    {data.summary.fuel_used_per_lap_kg_approx != null
-                      ? `${data.summary.fuel_used_per_lap_kg_approx} kg`
-                      : "—"}
-                  </div>
-                </div>
-                <div className="summary-tile">
-                  <div className="k">Pit stops (max seen)</div>
-                  <div className="v">{data.summary.pit_stops}</div>
-                </div>
-                <div className="summary-tile">
-                  <div className="k">Fastest lap #</div>
-                  <div className="v">{fastestLapNum ?? "—"}</div>
-                </div>
+            </Panel>
+            <Panel title="Summary" hint="Approximate where telemetry lacks lap-boundary sync.">
+              <div className="stats stats--col">
+                <Stat label="Best lap" value={formatLapTimeMs(bestMs)} tone="best" />
+                <Stat label="Average lap" value={formatLapTimeMs(summary.average_lap_ms)} />
+                <Stat label="Fastest lap #" value={fastestLapNum ?? "—"} />
+                <Stat
+                  label="Tyre wear rate"
+                  value={summary.tyre_wear_rate_avg_per_hour != null ? `${summary.tyre_wear_rate_avg_per_hour} %/h` : "—"}
+                />
+                <Stat
+                  label="Fuel per lap"
+                  value={summary.fuel_used_per_lap_kg_approx != null ? `${summary.fuel_used_per_lap_kg_approx} kg` : "—"}
+                />
+                <Stat label="Pit stops" value={summary.pit_stops} />
               </div>
-            </section>
-          </>
-        )}
-      </main>
-    </div>
+            </Panel>
+          </div>
+        </>
+      )}
+    </AppShell>
   );
 }

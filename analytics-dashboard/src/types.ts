@@ -8,6 +8,40 @@ export interface SeriesResponse {
   points: TSPoint[];
 }
 
+export type RaceEventKind =
+  | "yellow"
+  | "safety_car"
+  | "virtual_safety_car"
+  | "formation_safety_car"
+  | "red_flag"
+  | "lights_out"
+  | "restart"
+  | "chequered"
+  | "penalty";
+
+export interface RaceEventPeriod {
+  kind: RaceEventKind;
+  start: number;
+  end: number;
+  lap?: number | null;
+  label: string;
+}
+
+export interface RaceEventMarker {
+  kind: RaceEventKind;
+  t: number;
+  label: string;
+  lap?: number | null;
+}
+
+export interface RaceEventsResponse {
+  session_uid: string;
+  vehicle_idx: number;
+  vehicle_idx_auto?: boolean;
+  periods: RaceEventPeriod[];
+  markers: RaceEventMarker[];
+}
+
 export interface SessionListItem {
   session_uid: string;
   sample_count: number;

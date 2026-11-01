@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { fetchSeries, fetchSessionList, fetchSummary } from "../api/client";
-import type { SeriesResponse, SessionListItem, SummaryResponse } from "../types";
+import { fetchRaceEvents, fetchSeries, fetchSessionList, fetchSummary } from "../api/client";
+import type { RaceEventsResponse, SeriesResponse, SessionListItem, SummaryResponse } from "../types";
 
 export interface SessionBundle {
   driver: SeriesResponse;
@@ -9,6 +9,7 @@ export interface SessionBundle {
   race: SeriesResponse;
   motion: SeriesResponse;
   summary: SummaryResponse;
+  events: RaceEventsResponse;
 }
 
 const MAX = {
@@ -60,15 +61,16 @@ export function useSessionAnalytics(sessionUid: string | null, vehicleIdx = -1) 
     setError(null);
     (async () => {
       try {
-        const [driver, tyre, strategy, race, motion, summary] = await Promise.all([
+        const [driver, tyre, strategy, race, motion, summary, events] = await Promise.all([
           fetchSeries(sessionUid, "driver-inputs", MAX.driver, vehicleIdx),
           fetchSeries(sessionUid, "tyre-data", MAX.tyre, vehicleIdx),
           fetchSeries(sessionUid, "strategy-data", MAX.strategy, vehicleIdx),
           fetchSeries(sessionUid, "race-state", MAX.race, vehicleIdx),
           fetchSeries(sessionUid, "car-motion", MAX.motion, vehicleIdx),
           fetchSummary(sessionUid, vehicleIdx),
+          fetchRaceEvents(sessionUid, vehicleIdx),
         ]);
-        if (!cancelled) setData({ driver, tyre, strategy, race, motion, summary });
+        if (!cancelled) setData({ driver, tyre, strategy, race, motion, summary, events });
       } catch (e) {
         if (!cancelled) {
           setError(e instanceof Error ? e.message : "Load failed");

@@ -808,7 +808,7 @@ function radioCardHtml(item, fresh) {
 function renderRadio() {
   const feed = $("radioFeed");
   if (!radio.items.length) {
-    feed.innerHTML = '<p class="muted radio-empty">Messages appear here after each completed lap.</p>';
+    feed.innerHTML = '<p class="muted radio-empty">Hold the button to ask, or wait for a call that matters.</p>';
     return;
   }
   const newest = radio.items[0];
@@ -838,13 +838,17 @@ async function pollEngineer() {
     const payload = await res.json();
     const msgs = Array.isArray(payload.messages) ? payload.messages.slice(-4) : [];
     for (const m of msgs) {
+      if (window.RaceRadio) RaceRadio.speakIfRadio(m);
+      const lines = Array.isArray(m.lines) && m.lines.length
+        ? m.lines.map((l) => ({ who: l.who === "driver" ? "driver" : "engineer", text: l.text || "" }))
+        : [{ who: "engineer", text: m.text || "" }];
       pushRadio({
         id: `live-${m.emitted_utc}`,
         driver: currentPlayer.name,
         team: currentPlayer.team,
         action: m.action,
         lapTxt: m.live_lap != null ? `LAP ${m.live_lap}` : m.lap_number != null ? `AFTER LAP ${m.lap_number}` : "",
-        lines: [{ who: "engineer", text: m.text || "" }],
+        lines: lines,
       });
     }
   } catch {
@@ -852,6 +856,42 @@ async function pollEngineer() {
   }
 }
 setInterval(pollEngineer, 3000);
+
+if (window.RaceRadio) {
+  const radioStatus = $("radioStatus");
+  RaceRadio.setStatusHandler((text) => {
+    if (radioStatus) radioStatus.textContent = text;
+  });
+  RaceRadio.bindPtt($("radioPtt"));
+  const askForm = $("radioAskForm");
+  if (askForm) {
+    askForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const input = $("radioAsk");
+      const text = (input.value || "").trim();
+      if (!text) return;
+      input.value = "";
+      if (radioStatus) radioStatus.textContent = "Asking...";
+      try {
+        const data = await RaceRadio.askText(text);
+        pushRadio({
+          id: `live-${data.emitted_utc || Date.now()}`,
+          driver: currentPlayer.name,
+          team: currentPlayer.team,
+          action: "",
+          lapTxt: "RADIO",
+          lines: [
+            { who: "driver", text: text },
+            { who: "engineer", text: data.engineer || "" },
+          ],
+        });
+        if (radioStatus) radioStatus.textContent = "Answered";
+      } catch (_err) {
+        if (radioStatus) radioStatus.textContent = "Could not reach the engineer";
+      }
+    });
+  }
+}
 
 // ─── Demo stream (used until the game sends data) ─────────────────────────
 // 2026 grid: 11 teams, 22 cars.
@@ -1000,10 +1040,148 @@ function demoFrame(now) {
   };
 }
 
-// ─── Data source: user picks Demo or Live (WebSocket to the backend) ─────
+// ─── Data source: Demo, Live, or a 15-lap engineer test ───────────────────
 let latest = null;
 let liveAt = 0;
 let source = "demo";
+const TEST_LAP_S = 5;
+let testLaps = [];
+let testStart = 0;
+let testFired = new Set();
+
+function noteTestLap(row) {
+  if (!row || testFired.has(row.lap)) return;
+  testFired.add(row.lap);
+  const status = $("radioStatus");
+  if (status && status.textContent !== "Asking...") {
+    status.textContent = row.speak ? `Lap ${row.lap} of 15.` : `Lap ${row.lap} of 15. Quiet.`;
+  }
+  fetch(`${API}/api/race-engineer/test-race/lap`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ lap: row.lap }),
+  }).catch(() => {});
+  if (!row.speak || !row.radio_line) return;
+  pushRadio({
+    id: `test-${row.lap}`,
+    driver: currentPlayer.name,
+    team: currentPlayer.team,
+    action: row.action,
+    lapTxt: `LAP ${row.lap}`,
+    lines: [{ who: "engineer", text: row.radio_line }],
+  });
+  if (window.RaceRadio) {
+    RaceRadio.speakIfRadio({
+      speak: true,
+      kind: "lap_radio",
+      text: row.radio_line,
+      emitted_utc: `test-${row.lap}`,
+    });
+  }
+}
+
+function testFrame(now) {
+  const row = testLaps[0];
+  if (!row) return demoFrame(now);
+  const elapsed = Math.max(0, (now - testStart) / 1000);
+  const span = TEST_LAP_S * testLaps.length;
+  const clamped = Math.min(elapsed, span - 0.001);
+  const idx = Math.min(testLaps.length - 1, Math.floor(clamped / TEST_LAP_S));
+  const lapRow = testLaps[idx];
+  const phase = (clamped - idx * TEST_LAP_S) / TEST_LAP_S;
+  noteTestLap(lapRow);
+  const wave = Math.sin(phase * Math.PI * 14);
+  let thr = Math.max(0, Math.min(1, 0.7 + wave * 0.5));
+  let brk = wave < -0.75 ? Math.min(1, (-wave - 0.75) * 4) : 0;
+  let speed = 175 + 150 * (0.5 + 0.5 * Math.sin(phase * Math.PI * 14 + 0.9));
+  let steer = Math.max(-1, Math.min(1, Math.sin(phase * Math.PI * 18 + 0.4) * (0.2 + brk * 0.65)));
+  const inPit = lapRow.in_pit && phase > 0.62;
+  const stopped = lapRow.in_pit && phase > 0.74 && phase < 0.88;
+  if (stopped) {
+    speed = 0;
+    thr = 0;
+    brk = 0.2;
+    steer = 0;
+  } else if (inPit) {
+    speed = 78;
+    thr = 0.3;
+    brk = phase < 0.74 ? 0.45 : 0;
+  }
+  const gear = speed < 1 ? 0 : Math.max(inPit ? 1 : 2, Math.min(8, Math.round(speed / 42)));
+  const rpm = speed < 1 ? 4200 : 9800 + ((speed % 42) / 42) * 3200;
+  const sector = phase < 0.33 ? 0 : phase < 0.68 ? 1 : 2;
+  const lapMs = Number(lapRow.last_lap_ms) || 80500;
+  const lapT = phase * lapMs;
+  const s1 = Math.round(lapMs * 0.33);
+  const s2 = Math.round(lapMs * 0.35);
+  const visual = lapRow.compound === "hard" ? 18 : 17;
+  const wear = Number(lapRow.wear_pct) + phase * 0.6;
+  const cars_progress = DEMO_GRID.map((_, i) => ({
+    index: i,
+    position: i + 1,
+    delta_to_leader_ms: i === 0 ? 0 : Number(lapRow.gap_leader_ms) + (i - DEMO_PLAYER) * 900,
+    delta_to_car_in_front_ms: i === 0 ? 0 : i === DEMO_PLAYER + 1 ? Number(lapRow.gap_behind_ms) : i === DEMO_PLAYER ? Number(lapRow.gap_ahead_ms) : 1100,
+    current_lap_num: lapRow.lap,
+    pit_status: i === DEMO_PLAYER && stopped ? 2 : i === DEMO_PLAYER && inPit ? 1 : 0,
+    lap_distance_m: (phase * DEMO_TRACK_LEN + i * 40) % DEMO_TRACK_LEN,
+    result_status: 2,
+  }));
+  const lapsLeft = Math.max(0, 15 - lapRow.lap + (1 - phase));
+  return {
+    session_uid: "test-15",
+    speed, throttle: thr, brake: brk, steer, gear, player_car_index: DEMO_PLAYER,
+    driver_inputs: { speed, throttle: thr, brake: brk, steer, gear, engine_rpm: rpm, drs: 0 },
+    lap: {
+      current_ms: lapT, last_ms: lapMs, current_lap_num: lapRow.lap, current_sector: sector, car_position: DEMO_PLAYER + 1,
+      sector_1_ms: sector === 0 ? lapT : s1,
+      sector_2_ms: sector === 0 ? 0 : sector === 1 ? Math.max(0, lapT - s1) : s2,
+      sector_3_ms: sector === 2 ? Math.max(0, lapT - s1 - s2) : 0,
+      lap_distance_m: cars_progress[DEMO_PLAYER].lap_distance_m,
+    },
+    race_state: {
+      position: DEMO_PLAYER + 1,
+      delta_to_car_in_front: lapRow.gap_ahead_ms,
+      delta_to_leader: lapRow.gap_leader_ms,
+      current_lap_invalid: 0,
+    },
+    session: { track_name: DEMO_TRACK, track_length_m: DEMO_TRACK_LEN, total_laps: 15, session_type: 15 },
+    session_data: {
+      session_time_left: lapsLeft * (lapMs / 1000),
+      weather: 1, track_temperature: 38, air_temperature: 24,
+      safety_car_status: 0, sector1_flag: 0, sector2_flag: 0, sector3_flag: 0,
+      sector2_start_m: 1742, sector3_start_m: 3589,
+    },
+    battery: {
+      ers_store_pct: 0.45 + 0.25 * Math.sin(phase * Math.PI * 2),
+      ers_deploy_mode: 1, regulations_2026: true,
+      active_aero_mode: speed > 290 ? 1 : 0, active_aero_available: true,
+      overtake_available: !inPit, overtake_active: false,
+      ers_deployed_this_lap: phase * 1_600_000,
+      ers_harvested_mguk: phase * 900_000,
+      ers_harvested_mguh: phase * 380_000,
+      ers_harvest_limit_per_lap: 2_400_000,
+    },
+    fuel: { in_tank: lapRow.fuel_kg, capacity: 110, remaining_laps: lapsLeft },
+    tyres: { surface_temp: [96, 98, 101, 103], brakes_temp: [520, 540, 610, 640] },
+    tyre_data: {
+      tyre_compound_visual: visual,
+      tyre_age_laps: lapRow.tyre_age,
+      tyre_temp_surface_fl: 101, tyre_temp_surface_fr: 103, tyre_temp_surface_rl: 96, tyre_temp_surface_rr: 98,
+      tyre_temp_inner_fl: 104, tyre_temp_inner_fr: 106, tyre_temp_inner_rl: 99, tyre_temp_inner_rr: 100,
+      tyre_wear_fl: wear, tyre_wear_fr: wear + 1.2, tyre_wear_rl: wear * 0.8, tyre_wear_rr: wear * 0.85,
+      tyre_pressure_fl: 23.1, tyre_pressure_fr: 23.2, tyre_pressure_rl: 21.4, tyre_pressure_rr: 21.5,
+    },
+    car_damage: {
+      front_wing_damage_left: 0, front_wing_damage_right: 0, rear_wing_damage: 0,
+      floor_damage: 0, diffuser_damage: 0, sidepod_damage: 0, engine_damage: 0, gearbox_damage: 0,
+      tyre_damage_fl: 0, tyre_damage_fr: 0, tyre_damage_rl: 0, tyre_damage_rr: 0,
+    },
+    car_setup: { front_wing: 8, brake_bias: 56, on_throttle_diff: 55, off_throttle_diff: 50 },
+    participants: DEMO_GRID.map(([name, teamId], i) => ({ vehicle_idx: i, name, team_id: teamId, race_number: i + 1 })),
+    cars_compounds: DEMO_GRID.map(([, , comp], i) => ({ index: i, tyre_compound_visual: i === DEMO_PLAYER ? visual : comp })),
+    cars_progress,
+  };
+}
 
 function liveFresh(now = performance.now()) {
   return !!(latest && now - liveAt < 4000);
@@ -1012,6 +1190,7 @@ function liveFresh(now = performance.now()) {
 function syncSourceButtons() {
   const demoOn = source === "demo";
   const liveOn = source === "live";
+  const testOn = source === "test";
   const linked = liveOn && liveFresh();
   $("btnDemo").classList.toggle("on", demoOn);
   $("btnDemo").setAttribute("aria-pressed", demoOn ? "true" : "false");
@@ -1023,6 +1202,12 @@ function syncSourceButtons() {
     : linked
       ? "Receiving F1 26 telemetry"
       : "Waiting for F1 26 telemetry";
+  const testBtn = $("btnTest");
+  if (testBtn) {
+    testBtn.classList.toggle("on", testOn);
+    testBtn.setAttribute("aria-pressed", testOn ? "true" : "false");
+    testBtn.title = "Play a 15-lap engineer test";
+  }
 }
 
 function setSource(next) {
@@ -1032,14 +1217,38 @@ function setSource(next) {
   radio.items = [];
   radio.shownId = null;
   demoRadioFired = new Set();
+  testFired = new Set();
   renderRadio();
   if (source === "demo") demoStart = performance.now();
   if (source === "live") void pollEngineer();
   syncSourceButtons();
 }
 
+async function startTest() {
+  const status = $("radioStatus");
+  if (status) status.textContent = "Loading 15-lap test...";
+  try {
+    const res = await fetch(`${API}/api/race-engineer/test-race`, { cache: "no-store" });
+    if (!res.ok) throw new Error(String(res.status));
+    const data = await res.json();
+    if (!Array.isArray(data.laps) || !data.laps.length) throw new Error("empty test");
+    testLaps = data.laps;
+    testStart = performance.now();
+    testFired = new Set();
+    source = "test";
+    radio.items = [];
+    radio.shownId = null;
+    renderRadio();
+    syncSourceButtons();
+    if (status) status.textContent = "Lap 1 of 15.";
+  } catch {
+    if (status) status.textContent = "Test data needs the backend on port 8000.";
+  }
+}
+
 $("btnDemo").addEventListener("click", () => setSource("demo"));
 $("btnLive").addEventListener("click", () => setSource("live"));
+$("btnTest").addEventListener("click", () => { void startTest(); });
 
 const DB_REC_VIEW = {
   recording: ["REC", "Writing race telemetry to the database"],
@@ -1105,6 +1314,8 @@ function frame(now) {
   if (source === "live") {
     syncSourceButtons();
     if (latest) render(latest, now);
+  } else if (source === "test") {
+    render(testFrame(now), now);
   } else {
     render(demoFrame(now), now);
   }

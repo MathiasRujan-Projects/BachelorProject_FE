@@ -1,5 +1,6 @@
 import type {
   CorpusMlReadiness,
+  RaceEventsResponse,
   SeriesResponse,
   SessionListItem,
   SessionMlReadiness,
@@ -43,15 +44,25 @@ export async function fetchSeries(
   path: string,
   maxPoints: number,
   vehicleIdx = -1,
+  opts?: { tMin?: number; tMax?: number; signal?: AbortSignal },
 ): Promise<SeriesResponse> {
   const q = new URLSearchParams({
     max_points: String(maxPoints),
     vehicle_idx: String(vehicleIdx),
   });
-  const res = await fetch(
-    apiUrl(`/session/${encodeURIComponent(sessionUid)}/${path}?${q}`),
-  );
+  if (opts?.tMin != null) q.set("t_min", String(opts.tMin));
+  if (opts?.tMax != null) q.set("t_max", String(opts.tMax));
+  const res = await fetch(apiUrl(`/session/${encodeURIComponent(sessionUid)}/${path}?${q}`), {
+    signal: opts?.signal,
+  });
   return parseJson<SeriesResponse>(res);
+}
+
+export async function fetchRaceEvents(sessionUid: string, vehicleIdx = -1): Promise<RaceEventsResponse> {
+  const res = await fetch(
+    apiUrl(`/session/${encodeURIComponent(sessionUid)}/race-events?vehicle_idx=${vehicleIdx}`),
+  );
+  return parseJson<RaceEventsResponse>(res);
 }
 
 export async function fetchSummary(sessionUid: string, vehicleIdx = -1): Promise<SummaryResponse> {
