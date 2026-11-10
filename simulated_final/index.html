@@ -3,309 +3,273 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PTE · Simulated Final Dashboard</title>
+  <title>PTE · Race Control</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="simulated.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Titillium+Web:wght@400;600;700;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="simulated.css?v=26" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js" crossorigin />
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/loaders/GLTFLoader.js" crossorigin />
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/utils/BufferGeometryUtils.js" crossorigin />
+  <link rel="modulepreload" href="car3d.js?v=44" />
+  <link rel="preload" href="../3dModel/fia_f1_2026_car_opt.glb" as="fetch" crossorigin="anonymous" fetchpriority="high" />
 </head>
 <body>
-  <div class="app">
-    <!-- ─── Sidebar ─────────────────────────────────────────── -->
-    <aside class="sidebar">
-      <div class="brand">
-        <div class="brand-mark">PTE</div>
-        <div class="brand-text">
-          <strong>PTE</strong>
-          <span>Personal Track Engineer</span>
-        </div>
+  <div class="rc-glow" id="rcGlow" aria-hidden="true"></div>
+  <div class="rc-banner" id="rcBanner" role="status" aria-live="assertive" hidden>
+    <span class="rc-flag"></span>
+    <div class="rc-text"><b id="rcTitle">SAFETY CAR</b><span id="rcSub">REDUCE SPEED · NO OVERTAKING</span></div>
+  </div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-f1" role="img" aria-label="F1"></span>
+      <div class="brand-sep"></div>
+      <div class="brand-text">
+        <strong>Personal Track Engineer</strong>
+        <span>Live race control</span>
       </div>
+    </div>
 
-      <nav class="nav">
-        <a href="#overview" class="active" data-tab="overview">
-          <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
-          Dashboard
-        </a>
-        <a href="../pitwall/" data-tab="live">
-          <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V5M4 19h16M8 15l3-4 3 2 4-6"/></svg>
-          Live Telemetry
-        </a>
-        <a href="../analytics/" data-tab="laps">
-          <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>
-          Lap Analysis
-        </a>
-        <a href="#ai" data-tab="ai">
-          <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l2.2 4.5L19 9l-3.5 3.4.8 4.9L12 15.2 7.7 17.3l.8-4.9L5 9l4.8-1.5L12 3z"/></svg>
-          AI Engineer
-        </a>
-        <a href="#setup" data-tab="setup">
-          <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4l1.4-1.4M17 7l1.4-1.4"/></svg>
-          Car Setup
-        </a>
-        <a href="../index.html" data-tab="report">
-          <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4M9 13h6M9 17h6"/></svg>
-          Session Report
-        </a>
-        <a href="#alerts" data-tab="alerts">
-          <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4l9 16H3L12 4z"/><path d="M12 10v4M12 17h.01"/></svg>
-          Alerts
-        </a>
-      </nav>
-
-      <div class="driver-card">
-        <div class="driver-row">
-          <div class="driver-avatar">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#86efac" stroke-width="1.6"><path d="M4 14c1-5 4-8 8-8s7 3 8 8"/><path d="M3 15h18"/><path d="M7 15v3a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-3"/><circle cx="9" cy="11" r="1"/><circle cx="15" cy="11" r="1"/></svg>
-          </div>
-          <div class="driver-meta">
-            <strong id="sfDriverName">M. Driver</strong>
-            <span>Car <b id="sfCarNum">—</b></span>
-          </div>
-        </div>
-        <div class="ers-mini">
-          <div class="ers-mini-label"><span>ERS</span><b id="sfSidebarErs">0%</b></div>
-          <div class="bar"><i id="sfSidebarErsBar"></i></div>
-        </div>
+    <div class="session-strip">
+      <div class="ss-item">
+        <span class="ss-k">Session</span>
+        <span class="ss-v" id="sessionType">—</span>
       </div>
-
-      <div class="sidebar-foot">
-        <a class="icon-btn" href="../index.html" title="Classic live">⚙</a>
-        <a class="icon-btn" href="../pitwall/" title="Pit wall">⏻</a>
+      <div class="ss-item">
+        <span class="ss-k">Circuit</span>
+        <span class="ss-v" id="trackName">—</span>
       </div>
-    </aside>
-
-    <!-- ─── Main ────────────────────────────────────────────── -->
-    <div class="main">
-      <header class="topbar">
-        <div>
-          <h1>F1 26 Telemetry &amp; AI Engineer</h1>
-          <p>Real-time data · AI powered insights · Simulated final layout</p>
-        </div>
-        <div class="topbar-right">
-          <div class="chip">
-            <div>
-              <div class="lbl">Session</div>
-              <div class="val" id="sfSession">PRACTICE</div>
-            </div>
-            <div style="width:1px;height:28px;background:var(--border)"></div>
-            <div>
-              <div class="lbl">Time</div>
-              <div class="val" id="sfSessionTime">00:00:00</div>
-            </div>
-          </div>
-          <div class="conn waiting" id="sfConn">
-            <span class="dot"></span>
-            <span id="sfConnText">Connecting…</span>
-          </div>
-          <div class="user-pill" id="sfUserInitial">M</div>
-        </div>
-      </header>
-
-      <div class="content">
-        <!-- Metrics -->
-        <section class="metrics">
-          <article class="metric" style="--metric-glow: var(--purple)">
-            <div class="k">Lap Time</div>
-            <div class="v" id="sfLapTime">—:——.———</div>
-            <div class="sub">
-              <span class="delta-pos" id="sfLapDelta">—</span>
-              <canvas class="spark" id="sfLapSpark" width="72" height="28"></canvas>
-            </div>
-          </article>
-
-          <article class="metric" style="--metric-glow: var(--blue)">
-            <div class="k">Position</div>
-            <div class="v"><span id="sfPos">—</span> <span style="font-size:16px;color:var(--muted)">/ <span id="sfPosTotal">—</span></span></div>
-            <div class="sub">
-              <span>Best Lap</span>
-              <span style="color:var(--purple);font-family:var(--font-mono)" id="sfBestLap">—</span>
-            </div>
-          </article>
-
-          <article class="metric" style="--metric-glow: var(--accent)">
-            <div class="k">Speed (km/h)</div>
-            <div class="v" id="sfSpeed">0</div>
-            <div class="sub">
-              <span id="sfDrs" style="color:var(--dim)">DRS Closed</span>
-              <canvas class="spark" id="sfSpeedSpark" width="72" height="28"></canvas>
-            </div>
-          </article>
-
-          <article class="metric" style="--metric-glow: var(--accent)">
-            <div class="k">Throttle &amp; Brake</div>
-            <div class="sub" style="margin-top:10px">
-              <span style="color:var(--accent)">THR <b id="sfThrPct">0%</b></span>
-            </div>
-            <div class="hbar thr"><i id="sfThrBar"></i></div>
-            <div class="sub" style="margin-top:8px">
-              <span style="color:var(--red)">BRK <b id="sfBrkPct">0%</b></span>
-            </div>
-            <div class="hbar brk"><i id="sfBrkBar"></i></div>
-          </article>
-
-          <article class="metric" style="--metric-glow: var(--yellow)">
-            <div class="k">Gear &amp; RPM</div>
-            <div class="gear-row">
-              <div class="gear-big" id="sfGear">N</div>
-              <div style="text-align:right;flex:1">
-                <div style="font-size:11px;color:var(--muted)">RPM <b id="sfRpm" style="color:var(--text);font-family:var(--font-mono)">0</b></div>
-                <div class="rpm-gauge" id="sfRpmGauge" aria-hidden="true"></div>
-              </div>
-            </div>
-          </article>
-        </section>
-
-        <!-- Mid: chart + AI -->
-        <section class="mid">
-          <div class="panel">
-            <div class="panel-h">
-              <h2>Telemetry Overview</h2>
-              <div class="legend">
-                <span><i style="background:var(--accent)"></i>Speed</span>
-                <span><i style="background:var(--blue)"></i>Throttle</span>
-                <span><i style="background:var(--red)"></i>Brake</span>
-                <span><i style="background:var(--yellow)"></i>RPM</span>
-              </div>
-            </div>
-            <div class="chart-wrap">
-              <canvas id="telemetryChart"></canvas>
-            </div>
-            <div class="sector-axis">
-              <span class="s1">S1</span>
-              <span class="s2">S2</span>
-              <span class="s3">S3</span>
-            </div>
-            <div class="live-vals">
-              <div><div class="lk">Speed</div><div class="lv" style="color:var(--accent)" id="sfChartSpeed">0</div></div>
-              <div><div class="lk">Throttle</div><div class="lv" style="color:var(--blue)" id="sfChartThr">0</div></div>
-              <div><div class="lk">Brake</div><div class="lv" style="color:var(--red)" id="sfChartBrk">0</div></div>
-              <div><div class="lk">RPM</div><div class="lv" style="color:var(--yellow)" id="sfChartRpm">0</div></div>
-            </div>
-          </div>
-
-          <div class="panel" id="ai">
-            <div class="panel-h">
-              <h2>AI Engineer</h2>
-              <span style="font-size:10px;letter-spacing:1px;color:var(--orange)">◆ LIVE</span>
-            </div>
-            <div class="ai-body">
-              <div class="insight">
-                <strong>Current Insight</strong>
-                <span id="sfInsight">Waiting for telemetry… Connect the game UDP feed or watch the simulated stream to get sector coaching.</span>
-              </div>
-
-              <div>
-                <div style="font-size:10px;letter-spacing:1.5px;color:var(--dim);text-transform:uppercase;margin-bottom:6px">Time Loss Analysis</div>
-                <table class="loss-table">
-                  <thead>
-                    <tr><th>Sector</th><th>Delta</th></tr>
-                  </thead>
-                  <tbody>
-                    <tr><td>Sector 1</td><td id="sfDeltaS1">—</td></tr>
-                    <tr><td>Sector 2</td><td id="sfDeltaS2">—</td></tr>
-                    <tr><td>Sector 3</td><td id="sfDeltaS3">—</td></tr>
-                    <tr><td><b>Total</b></td><td id="sfDeltaTot"><b>—</b></td></tr>
-                  </tbody>
-                </table>
-              </div>
-
-              <div>
-                <div style="font-size:10px;letter-spacing:1.5px;color:var(--dim);text-transform:uppercase;margin-bottom:6px">AI Setup Suggestion</div>
-                <ul class="setup-list">
-                  <li><span>Front Wing</span><b id="sfSetupFw">—</b></li>
-                  <li><span>Rear Wing</span><b id="sfSetupRw">—</b></li>
-                  <li><span>Diff (On Throttle)</span><b id="sfSetupDiff">—</b></li>
-                  <li><span>Brake Bias</span><b id="sfSetupBias">—</b></li>
-                </ul>
-              </div>
-
-              <button type="button" class="btn-primary" id="sfViewSetup">View Full Setup</button>
-            </div>
-          </div>
-        </section>
-
-        <!-- Bottom: track / 3D tyres / fuel -->
-        <section class="bottom">
-          <div class="panel">
-            <div class="panel-h"><h2>Track Map</h2></div>
-            <div class="track-panel-body">
-              <canvas id="trackCanvas"></canvas>
-              <div class="sector-times">
-                <div class="st"><span style="color:var(--purple)">S1</span><b id="sfS1">—</b></div>
-                <div class="st"><span style="color:var(--accent)">S2</span><b id="sfS2">—</b></div>
-                <div class="st"><span style="color:var(--yellow)">S3</span><b id="sfS3">—</b></div>
-                <div class="st"><span>Lap</span><b id="sfLapNum">—</b></div>
-              </div>
-            </div>
-          </div>
-
-          <div class="panel">
-            <div class="panel-h">
-              <h2>Tyre Status · Live 3D</h2>
-              <span style="font-size:10px;color:var(--muted)" id="sfCompound">—</span>
-            </div>
-            <div class="tyre-panel-body">
-              <div class="chassis3d-wrap" id="chassis3dWrap">
-                <canvas id="chassis3dCanvas"></canvas>
-                <div id="chassis3dOverlay"><span id="chassis3dStatus">Loading 3D model…</span></div>
-                <div class="chassis3d-controls" id="chassis3dControls" hidden>
-                  <button type="button" id="chassis3dRotateBtn">⟳ AUTO</button>
-                  <button type="button" id="chassis3dResetBtn">RESET</button>
-                </div>
-              </div>
-              <div class="tyre-readouts">
-                <div class="tyre-box">
-                  <div class="corner">FL</div>
-                  <div class="temp" id="sfTyreFl">—°C</div>
-                  <div class="wear" id="sfWearFl">Wear —%</div>
-                </div>
-                <div class="tyre-box">
-                  <div class="corner">FR</div>
-                  <div class="temp" id="sfTyreFr">—°C</div>
-                  <div class="wear" id="sfWearFr">Wear —%</div>
-                </div>
-                <div class="tyre-box">
-                  <div class="corner">RL</div>
-                  <div class="temp" id="sfTyreRl">—°C</div>
-                  <div class="wear" id="sfWearRl">Wear —%</div>
-                </div>
-                <div class="tyre-box">
-                  <div class="corner">RR</div>
-                  <div class="temp" id="sfTyreRr">—°C</div>
-                  <div class="wear" id="sfWearRr">Wear —%</div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="panel fuel-panel">
-            <div class="panel-h"><h2>Fuel &amp; ERS</h2></div>
-            <div class="fuel-body">
-              <div class="fuel-row">
-                <div class="fr-label"><span>Fuel Load</span><b id="sfFuelKg">0.0 kg</b></div>
-                <div class="bar fuel-bar"><i id="sfFuelBar"></i></div>
-              </div>
-              <div class="fuel-row">
-                <div class="fr-label">
-                  <span>ERS Deploy <span class="ers-mode" id="sfErsMode">—</span></span>
-                  <b id="sfErsMj">0.0 / 4.0 MJ</b>
-                </div>
-                <div class="bar ers-bar"><i id="sfErsBar"></i></div>
-              </div>
-            </div>
-          </div>
-        </section>
+      <div class="ss-item">
+        <span class="ss-k">Remaining</span>
+        <span class="ss-v mono" id="timeLeft">—</span>
       </div>
+      <div class="ss-item">
+        <span class="ss-k">Weather</span>
+        <span class="ss-v" id="weather">—</span>
+      </div>
+      <div class="ss-item">
+        <span class="ss-k">Track / Air</span>
+        <span class="ss-v mono" id="temps">—</span>
+      </div>
+    </div>
 
-      <nav class="footer-tabs">
-        <a href="#overview" class="active">Overview</a>
-        <a href="../pitwall/">Live Telemetry</a>
-        <a href="../analytics/">Lap Analysis</a>
-        <a href="#ai">AI Engineer</a>
-        <a href="#setup">Car Setup</a>
+    <div class="top-right">
+      <div class="db-rec is-unknown" id="dbRec" role="status" aria-live="polite" title="Checking database recording…">
+        <span class="db-rec__led"></span>
+        <span class="db-rec__label" id="dbRecLabel">DB …</span>
+      </div>
+      <div class="source-switch" role="group" aria-label="Data source">
+        <button type="button" class="src-btn on" id="btnDemo" aria-pressed="true">
+          <span class="dot"></span>Demo data
+        </button>
+        <button type="button" class="src-btn" id="btnLive" aria-pressed="false">
+          <span class="dot"></span>Live data
+        </button>
+        <button type="button" class="src-btn" id="btnTest" aria-pressed="false">
+          <span class="dot"></span>Test data
+        </button>
+      </div>
+      <nav class="top-nav">
+        <a href="../analytics/">Analytics</a>
       </nav>
     </div>
-  </div>
+  </header>
+
+  <main class="layout">
+    <!-- Left: timing tower + lap timing -->
+    <section class="left">
+      <div class="panel tower-panel">
+        <div class="tower-head">
+          <span class="th-f1" aria-hidden="true"></span>
+          <div class="th-lap">
+            <span>LAP</span>
+            <b class="mono" id="lapNow">—</b>
+            <small class="mono">/<span id="lapTotal">—</span></small>
+          </div>
+        </div>
+        <div class="tower-flag" id="towerFlag" hidden></div>
+        <ol class="tower" id="tower"></ol>
+      </div>
+
+      <div class="panel timing-panel">
+        <div class="panel-h">
+          <h2>Lap timing</h2>
+          <span class="panel-tag" id="lapValid">—</span>
+        </div>
+        <div class="lap-now">
+          <span class="mono" id="lapCurrent">—:——.———</span>
+          <span class="lap-delta mono" id="lapDelta"></span>
+        </div>
+        <div class="lap-grid">
+          <div><span>Last</span><b class="mono" id="lapLast">—</b></div>
+          <div><span>Best</span><b class="mono best" id="lapBest">—</b></div>
+          <div><span>Gap ahead</span><b class="mono" id="gapAhead">—</b></div>
+          <div><span>Gap leader</span><b class="mono" id="gapLeader">—</b></div>
+        </div>
+        <div class="sectors">
+          <div class="sector" id="sec1"><span>S1</span><b class="mono">—</b><i></i></div>
+          <div class="sector" id="sec2"><span>S2</span><b class="mono">—</b><i></i></div>
+          <div class="sector" id="sec3"><span>S3</span><b class="mono">—</b><i></i></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Centre: 3D car + map + telemetry -->
+    <section class="center">
+      <div class="panel hero">
+        <div class="hero-team-glow" id="heroGlow"></div>
+        <div class="car-stage">
+          <canvas id="carCanvas"></canvas>
+          <div class="hero-status" id="carStatus">Loading 3D model…</div>
+          <div class="focus-tag" id="focusTag" hidden><i></i><span id="focusText">Damage</span></div>
+        </div>
+
+        <div class="hero-top">
+          <div class="hero-driver">
+            <div class="hd-pos" id="heroPos">P—</div>
+            <div class="hd-meta">
+              <span class="hd-name" id="heroName">—</span>
+              <span class="hd-team" id="heroTeam">—</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-rail">
+          <div class="speedo">
+            <div class="speedo-top">
+              <div class="rpm-lights" id="rpmLights"></div>
+              <div class="speedo-main">
+                <div class="speed-block">
+                  <span class="speed" id="speed">0</span>
+                  <span class="speed-unit">KM/H</span>
+                </div>
+                <div class="gear-block">
+                  <span class="gear" id="gear">N</span>
+                  <span class="rpm mono" id="rpm">0 RPM</span>
+                </div>
+              </div>
+              <div class="batt-rows">
+                <div class="batt-row">
+                  <span>Usage</span>
+                  <div class="bar"><i id="battUseBar" class="use"></i></div>
+                  <b class="mono" id="battUse">—</b>
+                </div>
+                <div class="batt-row">
+                  <span>Recovery</span>
+                  <div class="bar"><i id="battRecBar" class="rec"></i></div>
+                  <b class="mono" id="battRec">—</b>
+                </div>
+              </div>
+              <div class="aero-row">
+                <span class="chip" id="drsChip">DRS</span>
+                <span class="chip" id="aeroChip">ACTIVE AERO</span>
+                <span class="chip" id="otChip">OVERTAKE</span>
+                <span class="chip" id="ersModeChip">ERS —</span>
+              </div>
+            </div>
+            <div class="batt-wrap">
+              <div class="batt-gauge" id="battGauge">
+                <svg viewBox="0 0 120 120" aria-hidden="true">
+                  <circle class="tick-ring" cx="60" cy="60" r="54" />
+                  <circle class="bg" cx="60" cy="60" r="46" />
+                  <circle class="fg" id="battRing" cx="60" cy="60" r="46" />
+                </svg>
+                <div class="batt-gauge-read">
+                  <span>BATT</span>
+                  <b class="mono" id="battPct">—</b>
+                  <small id="battOt">—</small>
+                </div>
+              </div>
+            </div>
+            <div class="hero-inputs">
+              <div class="hero-pedals">
+                <div class="pedal">
+                  <span>THR</span>
+                  <div class="pedal-track"><i id="thrBar" class="thr"></i></div>
+                </div>
+                <div class="pedal">
+                  <span>BRK</span>
+                  <div class="pedal-track"><i id="brkBar" class="brk"></i></div>
+                </div>
+              </div>
+              <div class="hero-wheel">
+                <img id="steerWheel" class="logo-mono" src="../assets/steering-wheel.png" alt="" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="center-bottom">
+        <div class="panel map-panel">
+          <div class="panel-h">
+            <h2>Track map</h2>
+            <span class="panel-tag" id="mapTag">—</span>
+          </div>
+          <div class="map-wrap"><canvas id="map"></canvas><div class="map-empty" id="mapEmpty">No map for this circuit</div></div>
+        </div>
+
+        <div class="panel trace-panel">
+          <div class="panel-h">
+            <h2>Live telemetry</h2>
+            <div class="legend">
+              <span><i style="background:var(--c-speed)"></i>Speed</span>
+              <span><i style="background:var(--c-thr)"></i>Throttle</span>
+              <span><i style="background:var(--c-brk)"></i>Brake</span>
+            </div>
+          </div>
+          <div class="trace-wrap"><canvas id="trace"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right: car state + team radio -->
+    <section class="right">
+      <div class="panel car-panel">
+        <div class="panel-h">
+          <h2>Tyres &amp; energy</h2>
+          <span class="compound" id="compound"><img alt="" /><span>—</span></span>
+        </div>
+        <div class="tyres">
+          <div class="tyre" id="tyreFL"></div>
+          <div class="tyre" id="tyreFR"></div>
+          <div class="tyre" id="tyreRL"></div>
+          <div class="tyre" id="tyreRR"></div>
+        </div>
+        <div class="energy">
+          <div class="en-row">
+            <div class="en-label"><span>ERS store</span><b class="mono" id="ersPct">—</b></div>
+            <div class="bar"><i id="ersBar" class="ers"></i></div>
+          </div>
+          <div class="en-row">
+            <div class="en-label"><span>Fuel</span><b class="mono" id="fuelText">—</b></div>
+            <div class="bar"><i id="fuelBar" class="fuel"></i></div>
+          </div>
+        </div>
+        <div class="damage" id="damage"></div>
+      </div>
+
+      <div class="panel radio-panel">
+        <div class="panel-h">
+          <h2>Team radio</h2>
+          <span class="panel-tag live-tag">AI ENGINEER</span>
+        </div>
+        <div class="radio-controls">
+          <button type="button" id="radioPtt" class="radio-ptt">Hold to talk</button>
+          <form id="radioAskForm" class="radio-ask">
+            <input id="radioAsk" type="text" maxlength="240" placeholder="Ask the engineer" autocomplete="off" />
+            <button type="submit">Ask</button>
+          </form>
+          <p id="radioStatus" class="radio-status">Radio stays quiet until something matters.</p>
+        </div>
+        <div class="radio-feed" id="radioFeed">
+          <p class="muted radio-empty">Hold the button to ask, or wait for a call that matters.</p>
+        </div>
+      </div>
+    </section>
+  </main>
 
   <script type="importmap">
   {
@@ -315,6 +279,7 @@
     }
   }
   </script>
-  <script src="simulated.js"></script>
+  <script src="../race-radio.js?v=4"></script>
+  <script type="module" src="simulated.js?v=66"></script>
 </body>
 </html>

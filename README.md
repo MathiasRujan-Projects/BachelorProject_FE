@@ -6,8 +6,9 @@ Browser UI for live telemetry and post-session analytics.
 
 ```text
 Frontend/
-├── index.html              # Classic live dashboard (static)
-├── pitwall/                # Pit wall live dashboard (Stitch design + WebSocket)
+├── index.html              # redirects to /simulated_final/
+├── simulated_final/        # Race control live view (3D car, timing tower, WebSocket)
+├── 3dModel/                # GLB car model used by the race control view
 ├── assets/
 ├── analytics/              # Built analytics app (npm run build)
 └── analytics-dashboard/    # React/Vite source for analytics
@@ -20,7 +21,7 @@ cd Frontend
 python -m http.server 5173
 ```
 
-Open [http://localhost:5173](http://localhost:5173) for the classic live view, or [http://localhost:5173/pitwall/](http://localhost:5173/pitwall/) for the pit wall dashboard. The backend API must be running on port 8000.
+Open [http://localhost:5173](http://localhost:5173) (redirects to the race control view at [http://localhost:5173/simulated_final/](http://localhost:5173/simulated_final/)). The backend API must be running on port 8000.
 
 Or run `.\start-dev.ps1` from this folder (builds analytics if needed, then starts the static server).
 

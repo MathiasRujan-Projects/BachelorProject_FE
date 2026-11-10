@@ -8,6 +8,40 @@ export interface SeriesResponse {
   points: TSPoint[];
 }
 
+export type RaceEventKind =
+  | "yellow"
+  | "safety_car"
+  | "virtual_safety_car"
+  | "formation_safety_car"
+  | "red_flag"
+  | "lights_out"
+  | "restart"
+  | "chequered"
+  | "penalty";
+
+export interface RaceEventPeriod {
+  kind: RaceEventKind;
+  start: number;
+  end: number;
+  lap?: number | null;
+  label: string;
+}
+
+export interface RaceEventMarker {
+  kind: RaceEventKind;
+  t: number;
+  label: string;
+  lap?: number | null;
+}
+
+export interface RaceEventsResponse {
+  session_uid: string;
+  vehicle_idx: number;
+  vehicle_idx_auto?: boolean;
+  periods: RaceEventPeriod[];
+  markers: RaceEventMarker[];
+}
+
 export interface SessionListItem {
   session_uid: string;
   sample_count: number;
@@ -116,4 +150,119 @@ export interface CorpusMlReadiness {
   tracks: CorpusTrack[];
   checks: ReadinessCheck[];
   sessions: SessionListItem[];
+}
+
+export type DnaDimensionId =
+  | "aggressiveness"
+  | "smoothness"
+  | "consistency"
+  | "tyre_management"
+  | "racecraft"
+  | "adaptability";
+
+export interface DnaDimension {
+  id: DnaDimensionId;
+  available: boolean;
+  presentation_score: number | null;
+  score_scale: string;
+  raw: Record<string, unknown>;
+  quality: string;
+  n_sessions: number;
+  explanation: string;
+  warning?: string | null;
+}
+
+export interface DriverProfile {
+  available: boolean;
+  reason?: string;
+  schema_version?: string;
+  methodology_version?: string;
+  profile_id?: string;
+  driver_display_name?: string;
+  created_utc?: string;
+  updated_utc?: string;
+  session_uids?: string[];
+  races?: Array<{
+    session_uid: string;
+    track: string;
+    first_seen_at?: string | null;
+    n_green_laps?: number;
+    n_stints?: number;
+    compounds?: string[];
+  }>;
+  n_races?: number;
+  n_valid_laps?: number;
+  n_valid_stints?: number;
+  circuit_coverage?: string[];
+  dimensions?: Record<DnaDimensionId, DnaDimension>;
+  archetype?: {
+    primary: string;
+    secondary: string[];
+    evidence: Record<string, number | null>;
+    separation: number | null;
+    explanation: string;
+  };
+  quality?: {
+    overall: string;
+    missing_dimensions: string[];
+    stability_archetype_changed: boolean;
+    unstable_dimensions: string[];
+  };
+  warnings?: string[];
+  stability?: {
+    archetype_changed: boolean;
+    influential_races: string[];
+    unstable_dimensions: string[];
+    score_ranges: Record<string, { min: number | null; max: number | null; range: number | null }>;
+  };
+  statistics?: {
+    n_races: number;
+    n_valid_laps: number;
+    n_recorded_laps: number;
+    n_valid_stints: number;
+    circuits: string[];
+    n_circuits: number;
+    compounds: string[];
+    typical_pace_residual_mad_ms: number | null;
+  };
+  live_strategy_affected?: boolean;
+  note?: string;
+}
+
+export interface DnaEligibleRace {
+  session_uid: string;
+  track: string;
+  first_seen_at: string | null;
+  n_laps: number;
+  n_green_laps: number;
+  n_stints: number;
+  compounds: string[];
+  eligible: boolean;
+  eligibility_reasons: string[];
+  quality: string;
+  synthetic: boolean;
+  sc_laps: number;
+  gap_coverage: number;
+}
+
+export interface EngineerPreferences {
+  schema_version: string;
+  updated_utc: string;
+  driver_display_name: string;
+  voice: { value: string; allowed: string[]; status: string; detail: string };
+  radio_style: { value: string; allowed: string[]; status: string; detail: string };
+  push_to_talk: { enabled: boolean; status: string; detail: string };
+  live_engineer_affected: boolean;
+}
+
+export interface DnaMethodology {
+  schema_version: string;
+  methodology_version: string;
+  dimensions: DnaDimensionId[];
+  score_scales: Record<string, string>;
+  archetypes: string[];
+  min_races: number;
+  max_races: number;
+  markdown: string;
+  live_strategy_affected: boolean;
 }
