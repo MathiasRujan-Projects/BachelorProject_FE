@@ -4,6 +4,7 @@ import type { DnaDimensionId, DnaEligibleRace } from "../types";
 import { formatSessionDate } from "../util/format";
 import { AppShell } from "./AppShell";
 import { Panel, SectionHead, Stat } from "./Panel";
+import { PersonalizedDriverModelPanel } from "./PersonalizedDriverModelPanel";
 
 const DIM_LABEL: Record<DnaDimensionId, string> = {
   aggressiveness: "Aggressiveness",
@@ -239,7 +240,7 @@ export function ProfilePage() {
       <SectionHead
         id="races"
         title="Race selection"
-        sub="Choose 5–7 eligible real races. Synthetic sessions cannot be selected."
+        sub="Choose 5–7 eligible real races. Synthetic sessions cannot be selected. The same selection feeds Driver DNA and the Personalized Driver Model."
       />
       <Panel
         title="Eligible races"
@@ -297,6 +298,8 @@ export function ProfilePage() {
           </span>
         </div>
       </Panel>
+
+      <PersonalizedDriverModelPanel selectedUids={selectedEligible} races={races} />
 
       <SectionHead title="Engineer preferences" sub="Stored locally. Status says whether the live engineer uses them." />
       <Panel title="Voice and radio" hint={preferences?.voice.detail}>

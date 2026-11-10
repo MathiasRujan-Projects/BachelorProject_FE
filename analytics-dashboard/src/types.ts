@@ -255,6 +255,110 @@ export interface EngineerPreferences {
   live_engineer_affected: boolean;
 }
 
+export interface PdmParameterBlock {
+  slope_fallback_ms?: number | null;
+  slope_identifiable?: boolean;
+  slope_n_stints?: number;
+  slope_unit?: string;
+  wear_fallback_pct?: number | null;
+  wear_identifiable?: boolean;
+  wear_n_laps?: number;
+  wear_unit?: string;
+  fuel_rate_kg?: number | null;
+  fuel_identifiable?: boolean;
+  fuel_n_laps?: number;
+  fuel_unit?: string;
+  residual_mad_ms?: number | null;
+  residual_mad_identifiable?: boolean;
+  coverage?: { compounds?: string[]; green_laps_by_compound?: Record<string, number> };
+  train_tracks?: string[];
+  n_green?: number;
+}
+
+export interface PdmQuality {
+  overall?: string;
+  missing_or_unidentifiable?: string[];
+  validation_status?: string;
+  production_ready?: boolean;
+}
+
+export interface PdmActivation {
+  available: boolean;
+  active_model_id?: string | null;
+  reason: string;
+  shadow_only?: boolean;
+}
+
+export interface PdmModelSummary {
+  model_id: string;
+  kind?: string;
+  created_utc?: string;
+  n_races?: number;
+  session_uids?: string[];
+  tracks?: string[];
+  quality?: string;
+  label?: string;
+  data_fingerprint?: string;
+}
+
+export interface PdmModel {
+  model_id: string;
+  schema_version?: string;
+  kind?: string;
+  label?: string;
+  created_utc?: string;
+  session_uids?: string[];
+  n_races?: number;
+  tracks?: string[];
+  data_fingerprint?: string;
+  parameters?: PdmParameterBlock;
+  quality?: PdmQuality;
+  dna_scores_used?: boolean;
+  live_strategy_affected?: boolean;
+  shadow_eligible?: boolean;
+  activation_eligible?: boolean;
+  activation_reason?: string;
+  note?: string;
+  activation?: PdmActivation;
+  races?: Array<{
+    session_uid: string;
+    track?: string | null;
+    n_green_laps?: number;
+    compounds?: string[];
+  }>;
+}
+
+export interface PdmRegistry {
+  models: PdmModelSummary[];
+  selected_model_id: string | null;
+  activation: PdmActivation;
+  min_races: number;
+  max_races: number;
+  kind: string;
+}
+
+export interface PdmSelected {
+  selected_model_id: string | null;
+  model: PdmModelSummary | null;
+  prior_source: string;
+  activation: PdmActivation;
+  live_strategy_affected: boolean;
+}
+
+export interface PdmTraceRow {
+  available: boolean;
+  lap_number: number;
+  historical_slope_ms?: number;
+  current_stint_slope_ms?: number | null;
+  effective_blended_slope_ms?: number;
+  slope_prior_weight_laps?: number;
+  slope_live_weight_laps?: number;
+  usable_stint_laps?: number;
+  wear_source?: string;
+  fuel_source?: string;
+  fallback_reason?: string | null;
+}
+
 export interface DnaMethodology {
   schema_version: string;
   methodology_version: string;

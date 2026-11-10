@@ -571,6 +571,11 @@ button, select, input { font-family: inherit; }
   border-color: color-mix(in srgb, var(--f1-red) 45%, transparent);
   color: #ffc2bf;
 }
+.banner--warn {
+  background: color-mix(in srgb, var(--yellow) 10%, var(--panel));
+  border-color: color-mix(in srgb, var(--yellow) 40%, transparent);
+  color: var(--yellow);
+}
 .empty-state {
   display: flex;
   flex-direction: column;
@@ -764,6 +769,17 @@ button, select, input { font-family: inherit; }
 }
 .pref-check input { accent-color: var(--f1-red); }
 .profile-prefs .input { min-width: 0; width: 100%; max-width: none; }
+#pdm,
+.session-row {
+  scroll-margin-top: 88px;
+}
+.pdm-banner { margin-bottom: 16px; }
+.pdm-race-preview { margin: 0; padding-left: 18px; }
+.pdm-race-preview li { margin: 0 0 6px; font-size: 13px; }
+.pdm-race-preview .muted { margin-left: 8px; font-weight: 500; }
+.pdm-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.pdm-compare p { margin: 0 0 6px; font-size: 13px; }
+.pdm-trace { max-height: 240px; overflow: auto; }
 
 /* ─── Responsive ─────────────────────────────────────────── */
 @media (max-width: 1500px) {
