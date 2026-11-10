@@ -1,5 +1,9 @@
 import type {
   CorpusMlReadiness,
+  DnaEligibleRace,
+  DnaMethodology,
+  DriverProfile,
+  EngineerPreferences,
   RaceEventsResponse,
   SeriesResponse,
   SessionListItem,
@@ -92,4 +96,50 @@ export async function deleteSession(sessionUid: string): Promise<{ ok: boolean; 
     method: "DELETE",
   });
   return parseJson(res);
+}
+
+export async function fetchDriverProfile(): Promise<DriverProfile> {
+  const res = await fetch(apiUrl("/api/profile"));
+  return parseJson<DriverProfile>(res);
+}
+
+export async function fetchDnaRaces(): Promise<{ races: DnaEligibleRace[]; min_races: number; max_races: number }> {
+  const res = await fetch(apiUrl("/api/profile/races"));
+  return parseJson(res);
+}
+
+export async function generateDriverProfile(
+  sessionUids: string[],
+  driverDisplayName?: string,
+): Promise<DriverProfile> {
+  const res = await fetch(apiUrl("/api/profile/generate"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ session_uids: sessionUids, driver_display_name: driverDisplayName }),
+  });
+  return parseJson<DriverProfile>(res);
+}
+
+export async function fetchDnaMethodology(): Promise<DnaMethodology> {
+  const res = await fetch(apiUrl("/api/profile/methodology"));
+  return parseJson<DnaMethodology>(res);
+}
+
+export async function fetchEngineerPreferences(): Promise<EngineerPreferences> {
+  const res = await fetch(apiUrl("/api/profile/preferences"));
+  return parseJson<EngineerPreferences>(res);
+}
+
+export async function saveEngineerPreferences(payload: {
+  driver_display_name?: string;
+  voice?: string;
+  radio_style?: string;
+  push_to_talk?: boolean;
+}): Promise<EngineerPreferences> {
+  const res = await fetch(apiUrl("/api/profile/preferences"), {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return parseJson<EngineerPreferences>(res);
 }

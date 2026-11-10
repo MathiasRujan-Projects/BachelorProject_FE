@@ -701,6 +701,70 @@ button, select, input { font-family: inherit; }
 .recharts-legend-item-text { color: var(--muted) !important; }
 .recharts-brush-texts { display: none; }
 
+/* ─── Profile / Driver DNA ────────────────────────────────── */
+.dna-row {
+  display: grid;
+  grid-template-columns: minmax(110px, 160px) minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 0;
+}
+.dna-row__lab { font-size: 13px; font-weight: 700; }
+.dna-row__val { font-size: 13px; font-weight: 700; text-align: right; color: var(--muted); }
+.dna-row__val--warn { color: var(--yellow); }
+.dna-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.dna-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--f1-red), #ff5a4d);
+}
+.profile-copy { margin: 0 0 10px; font-size: 14px; line-height: 1.45; color: var(--text); }
+.profile-dim-note { margin: 0 0 8px; font-size: 12px; line-height: 1.45; color: var(--muted); }
+.profile-dim-note strong { color: var(--text); }
+.profile-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 14px; }
+.session-row--on { border-color: color-mix(in srgb, var(--f1-red) 45%, transparent); background: color-mix(in srgb, var(--f1-red) 8%, transparent); }
+.session-row--locked { opacity: 0.55; }
+.status-tag--pass, .status-tag--high { color: var(--green); background: color-mix(in srgb, var(--green) 12%, transparent); }
+.status-tag--warn, .status-tag--medium, .status-tag--low { color: var(--yellow); background: color-mix(in srgb, var(--yellow) 12%, transparent); }
+.status-tag--fail { color: var(--f1-red); background: color-mix(in srgb, var(--f1-red) 12%, transparent); }
+.field--stack { flex-direction: column; align-items: stretch; gap: 6px; }
+.field--stack > span { margin-bottom: 0; }
+.input--text {
+  appearance: auto;
+  background-image: none;
+  padding-right: 12px;
+  cursor: text;
+  min-width: 0;
+  width: 100%;
+}
+.pref-status {
+  display: block;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 600;
+  color: var(--dim);
+  letter-spacing: 0.2px;
+}
+.pref-status--soon { color: var(--yellow); }
+.pref-check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin: 14px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.pref-check input { accent-color: var(--f1-red); }
+.profile-prefs .input { min-width: 0; width: 100%; max-width: none; }
+
 /* ─── Responsive ─────────────────────────────────────────── */
 @media (max-width: 1500px) {
   .ss-item { padding: 0 12px; }
@@ -716,4 +780,17 @@ button, select, input { font-family: inherit; }
   .grid--3 > :last-child { grid-column: auto; }
   .session-row { grid-template-columns: 28px minmax(0, 1fr) auto; }
   .session-row__samples, .status-tag { display: none; }
+  .dna-row { grid-template-columns: 110px minmax(0, 1fr) 40px; }
+  .top-right { flex-shrink: 1; flex-wrap: wrap; width: 100%; justify-content: flex-start; gap: 8px; }
+  .view-switch { flex-wrap: wrap; max-width: 100%; }
+  .view-btn { padding: 6px 10px; }
+  .page { padding: 14px 14px 48px; }
+  .input, .input--text { min-width: 0; max-width: none; }
+}
+@media (max-width: 520px) {
+  .view-btn { padding: 5px 8px; font-size: 11px; gap: 4px; }
+  .view-btn .dot { display: none; }
+  .brand-f1 { width: 88px; height: 22px; }
+  .session-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .session-row__idx { display: none; }
 }

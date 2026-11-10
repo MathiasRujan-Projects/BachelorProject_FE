@@ -1,9 +1,10 @@
-export type AnalyticsView = "charts" | "ml" | "sessions";
+export type AnalyticsView = "charts" | "ml" | "sessions" | "profile";
 
 const VIEWS: { id: AnalyticsView; label: string; href: string }[] = [
   { id: "charts", label: "Charts", href: "#charts" },
   { id: "ml", label: "ML readiness", href: "#ml" },
   { id: "sessions", label: "Sessions", href: "#sessions" },
+  { id: "profile", label: "Profile", href: "#profile" },
 ];
 
 export function ViewNav({ current }: { current: AnalyticsView }) {
