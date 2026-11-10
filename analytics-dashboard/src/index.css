@@ -497,6 +497,62 @@ button, select, input { font-family: inherit; }
 .track-legend span { display: flex; align-items: center; gap: 6px; }
 .track-legend i { width: 8px; height: 8px; border-radius: 50%; }
 
+/* ─── Lap comparison ──────────────────────────────────────── */
+.cmp-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; }
+.cmp-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.cmp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  color: var(--text);
+  font: 700 12px var(--font);
+  cursor: pointer;
+}
+.cmp-chip:hover { background: color-mix(in srgb, var(--f1-red) 14%, var(--panel-2)); }
+.cmp-chip i, .cmp-dot, .chase-live__row i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+.cmp-dot { margin-right: 8px; }
+.cmp-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.cmp-table th {
+  text-align: left;
+  padding: 6px 10px;
+  font-size: 11px;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+}
+.cmp-table td { padding: 8px 10px; border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
+.cmp-table tbody tr:first-child td { font-weight: 700; }
+.cmp-tag {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--blue);
+  background: color-mix(in srgb, var(--blue) 14%, transparent);
+}
+.chase-clock {
+  position: absolute;
+  right: 12px;
+  top: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.chase-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 10px; }
+.chase-scrub { flex: 1 1 180px; min-width: 120px; accent-color: var(--f1-red); }
+.chase-controls .field input[type="range"] { width: 100px; accent-color: var(--f1-red); }
+.chase-live { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; font-size: 12px; }
+.chase-live__row { display: flex; align-items: center; gap: 8px; }
+
 /* ─── Banners / empty states ──────────────────────────────── */
 .banner {
   display: flex;

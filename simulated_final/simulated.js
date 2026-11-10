@@ -1246,9 +1246,10 @@ async function startTest() {
   }
 }
 
-$("btnDemo").addEventListener("click", () => setSource("demo"));
-$("btnLive").addEventListener("click", () => setSource("live"));
-$("btnTest").addEventListener("click", () => { void startTest(); });
+let sourcePickedByUser = false;
+$("btnDemo").addEventListener("click", () => { sourcePickedByUser = true; setSource("demo"); });
+$("btnLive").addEventListener("click", () => { sourcePickedByUser = true; setSource("live"); });
+$("btnTest").addEventListener("click", () => { sourcePickedByUser = true; void startTest(); });
 
 const DB_REC_VIEW = {
   recording: ["REC", "Writing race telemetry to the database"],
@@ -1301,6 +1302,9 @@ function connect() {
       if (hasGame) {
         latest = data;
         liveAt = performance.now();
+        // The game is sending: show the real race and the real engineer, not the demo.
+        // Only a button the driver pressed himself keeps the page on demo or test.
+        if (source === "demo" && !sourcePickedByUser) setSource("live");
       }
     } catch {
       /* ignore malformed frame */

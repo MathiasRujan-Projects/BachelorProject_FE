@@ -31,6 +31,7 @@ import { AppShell } from "./AppShell";
 import { Panel, SectionHead, Stat } from "./Panel";
 import { RaceEventLegend, RaceTimeline } from "./RaceEventLegend";
 import { pitLines, raceEventOverlays } from "./RaceEventOverlays";
+import { LapCompare } from "./LapCompare";
 import { ThrottleBrakeChart } from "./ThrottleBrakeChart";
 import { timeXAxisProps } from "./TimeXAxis";
 import { TrackMap } from "./TrackMap";
@@ -45,6 +46,7 @@ const SECTIONS = [
   { id: "section-tyres", label: "Tyres" },
   { id: "section-fuel", label: "Fuel & ERS" },
   { id: "section-laps", label: "Lap performance" },
+  { id: "section-compare", label: "Lap comparison" },
   { id: "section-track", label: "Track & summary" },
 ];
 
@@ -502,6 +504,19 @@ export function AnalyticsDashboard() {
               </ResponsiveContainer>
             </Panel>
           </div>
+
+          <SectionHead
+            id="section-compare"
+            title="Lap comparison"
+            sub="Put up to five laps side by side and watch them run the same stretch of track."
+          />
+          <LapCompare
+            key={sessionUid}
+            sessionUid={sessionUid}
+            vehicleIdx={data.race.vehicle_idx}
+            race={raceRaw}
+            raceOrigin={data.race.time_origin_session_time}
+          />
 
           <SectionHead id="section-track" title="Track & summary" sub="Racing line from car motion and derived race metrics." />
           <div className="grid grid--track">
