@@ -9,6 +9,10 @@ import type {
   SessionListItem,
   SessionMlReadiness,
   SummaryResponse,
+  PdmModel,
+  PdmRegistry,
+  PdmSelected,
+  PdmTraceRow,
 } from "../types";
 
 /**
@@ -142,4 +146,59 @@ export async function saveEngineerPreferences(payload: {
     body: JSON.stringify(payload),
   });
   return parseJson<EngineerPreferences>(res);
+}
+
+export async function fetchDriverModels(): Promise<PdmRegistry> {
+  const res = await fetch(apiUrl("/api/profile/models"));
+  return parseJson<PdmRegistry>(res);
+}
+
+export async function fetchSelectedDriverModel(): Promise<PdmSelected> {
+  const res = await fetch(apiUrl("/api/profile/models/selected"));
+  return parseJson<PdmSelected>(res);
+}
+
+export async function fetchDriverModel(modelId: string): Promise<PdmModel> {
+  const res = await fetch(apiUrl(`/api/profile/models/${encodeURIComponent(modelId)}`));
+  return parseJson<PdmModel>(res);
+}
+
+export async function calibrateDriverModel(sessionUids: string[], label?: string): Promise<PdmModel> {
+  const res = await fetch(apiUrl("/api/profile/models/calibrate"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ session_uids: sessionUids, label }),
+  });
+  return parseJson<PdmModel>(res);
+}
+
+export async function selectDriverModel(modelId: string): Promise<PdmSelected> {
+  const res = await fetch(apiUrl(`/api/profile/models/${encodeURIComponent(modelId)}/select`), {
+    method: "POST",
+  });
+  return parseJson<PdmSelected>(res);
+}
+
+export async function deselectDriverModel(): Promise<PdmSelected> {
+  const res = await fetch(apiUrl("/api/profile/models/deactivate"), { method: "POST" });
+  return parseJson<PdmSelected>(res);
+}
+
+export async function activateDriverModel(
+  modelId: string,
+): Promise<{ ok: boolean; activated: boolean; reason: string }> {
+  const res = await fetch(apiUrl(`/api/profile/models/${encodeURIComponent(modelId)}/activate`), {
+    method: "POST",
+  });
+  return parseJson(res);
+}
+
+export async function fetchDriverModelTraces(
+  modelId: string,
+  sessionUid: string,
+  every = 5,
+): Promise<{ traces: PdmTraceRow[]; n: number }> {
+  const q = new URLSearchParams({ session_uid: sessionUid, every: String(every) });
+  const res = await fetch(apiUrl(`/api/profile/models/${encodeURIComponent(modelId)}/trace?${q}`));
+  return parseJson(res);
 }
