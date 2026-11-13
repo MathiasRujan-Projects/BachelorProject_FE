@@ -51,8 +51,10 @@
     sendNow(sayQueue.shift());
   }
 
-  // The browser voice is not an engineer voice. Automatic radio uses recorded
-  // clips or the configured ElevenLabs voice, and otherwise stays silent.
+  // Automatic lap, damage, and track lines never use speechSynthesis or sayVerbatim.
+  // The browser voice is not an engineer voice. Recorded clips or the configured
+  // ElevenLabs voice play; otherwise the line stays silent. speakLocal is the
+  // guard and always refuses, so the OS voice cannot be used for automatic radio.
   function speakLocal(_line) {
     return false;
   }
@@ -273,45 +275,53 @@
   }
 
   function speakIfRadio(message) {
-    if (!message || !message.speak) return;
-    if (message.kind !== "lap_radio" && message.kind !== "damage" && message.kind !== "track") return;
+    if (!message || !message.speak) return Promise.resolve(false);
+    // Automatic lap, damage, and track lines never use speechSynthesis or sayVerbatim.
+    if (message.kind !== "lap_radio" && message.kind !== "damage" && message.kind !== "track") {
+      return Promise.resolve(false);
+    }
     const id = message.event_id || message.emitted_utc || message.text;
-    if (!id || spoken.has(id)) return;
+    if (!id || spoken.has(id)) return Promise.resolve(false);
     if (ageSeconds(message) > MAX_CALL_AGE_S) {
       spoken.add(id);
       reportPlayback(message, "skipped");
-      return;
+      return Promise.resolve(false);
     }
     if (!isOpen() && !userHasClicked()) {
       setStatus("Click anywhere on the page to hear the engineer.");
       pending.set(id, message);
       armOnGesture();
-      return;
+      return Promise.resolve(false);
     }
     pending.delete(id);
+    // Mark the id before the claim request. A poll that returns the same feed
+    // row again must not start a second player while this one is in flight.
     spoken.add(id);
     const action = String(message.action || "").toUpperCase();
     const urgent = Number(message.importance) >= 5 || action === "BOX" || message.kind === "damage" || message.kind === "track";
     const priority = urgent ? 40 : 15;
-    claimEvent(message).then((ticket) => {
-      if (!ticket || ticket.granted === false) {
+    return claimEvent(message).then((ticket) => {
+      if (!ticket || ticket.granted !== true) {
         reportPlayback(message, "skipped");
-        return;
+        return false;
       }
-      revalidate(message).then((check) => {
+      return revalidate(message).then((check) => {
         if (check && check.play === false) {
           reportPlayback(message, "skipped");
-          return;
+          return false;
         }
         const clips = Array.isArray(message.clips) ? message.clips : [];
+        // Recorded clips, or the configured engineer voice for a dynamic line.
+        // A missing clip goes through speakLocal, which refuses the OS voice.
         const play = clips.length
           ? playRecorded(clips, message, priority)
-          : (message.dynamic ? playDynamic(message, priority) : Promise.resolve("missing"));
-        play.then((ok) => {
+          : (message.dynamic ? playDynamic(message, priority) : Promise.resolve(speakLocal(message.text)));
+        return play.then((ok) => {
           if (ok !== true && ok !== "played") {
             reportPlayback(message, "failed");
             setStatus("Engineer audio failed. The line is in Team Radio.");
           }
+          return ok;
         });
       });
     });
@@ -326,9 +336,11 @@
     }).catch(() => {});
   }
 
+  // Fail closed. A failed response or a network error used to resolve
+  // {granted: true}, so this page played a line the backend was also playing.
   function claimEvent(message) {
     const eventId = message.event_id || message.emitted_utc || message.text;
-    if (!eventId) return Promise.resolve({ granted: true });
+    if (!eventId) return Promise.resolve({ granted: false });
     return fetch(`${API}/api/radio/event`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -342,7 +354,10 @@
         action: message.action,
         text: message.text,
       }),
-    }).then((res) => (res.ok ? res.json() : { granted: true })).catch(() => ({ granted: true }));
+    }).then((res) => {
+      if (!res || !res.ok) return { granted: false };
+      return res.json();
+    }).then((data) => (data && data.granted === true ? data : { granted: false })).catch(() => ({ granted: false }));
   }
 
   function revalidate(message) {
@@ -354,10 +369,55 @@
     }).then((res) => (res.ok ? res.json() : { play: true })).catch(() => ({ play: true }));
   }
 
+  function releaseSpeaker(claim) {
+    if (!claim || !claim.generation) return Promise.resolve();
+    return fetch(`${API}/api/radio/release`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ owner: "browser", generation: claim.generation }),
+    }).then(() => {}).catch(() => {});
+  }
+
+  function rememberRelease(claim) {
+    let pendingRelease = null;
+    return () => {
+      if (!pendingRelease) pendingRelease = releaseSpeaker(claim);
+      return pendingRelease;
+    };
+  }
+
+  // Error, abort, and a rejected play() must all settle. A promise that stays
+  // pending would hold audioChain, and every later line would wait forever.
+  function playAudio(player) {
+    let finish = () => {};
+    const done = new Promise((resolve) => {
+      let settled = false;
+      finish = (state) => {
+        if (settled) return;
+        settled = true;
+        resolve(state);
+      };
+      player.onended = () => finish("played");
+      player.onerror = () => finish("failed");
+      const onAbort = () => finish("failed");
+      player.onabort = onAbort;
+      if (typeof player.addEventListener === "function") player.addEventListener("abort", onAbort);
+      try {
+        const started = player.play();
+        if (started && typeof started.catch === "function") started.catch(() => finish("failed"));
+      } catch (_err) {
+        finish("failed");
+      }
+    });
+    return { done: done, finish: finish };
+  }
+
   function playDynamic(message, priority) {
     const job = audioChain.then(async () => {
       const claim = await claimSpeaker(priority || 15, 20);
       if (!claim) return "denied";
+      let url = "";
+      const release = rememberRelease(claim);
       try {
         const res = await fetch(`${API}/api/radio/speak`, {
           method: "POST",
@@ -365,35 +425,35 @@
           body: JSON.stringify({ text: message.text || "", event_id: message.event_id }),
         });
         if (!res.ok) return "failed";
-        const url = URL.createObjectURL(await res.blob());
+        url = URL.createObjectURL(await res.blob());
         const player = new Audio(url);
         reportPlayback(message, "playing");
-        const finished = await new Promise((resolve) => {
-          player.onended = () => resolve("played");
-          player.onerror = () => resolve("failed");
-          player.play().catch(() => resolve("failed"));
-        });
-        URL.revokeObjectURL(url);
+        const playback = playAudio(player);
+        const finished = await playback.done;
         reportPlayback(message, finished === "played" ? "played" : "failed");
-        if (claim.generation) {
-          fetch(`${API}/api/radio/release`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ owner: "browser", generation: claim.generation }),
-          }).catch(() => {});
-        }
         return finished === "played";
       } catch (_err) {
         return "failed";
+      } finally {
+        if (url) {
+          try { URL.revokeObjectURL(url); } catch (_err) { /* already revoked */ }
+        }
+        await release();
       }
-    });
+    }).catch(() => false);
     audioChain = job;
     return job;
   }
 
   function speakClaimed(line, priority) {
     return claimSpeaker(priority, 12).then((claim) => {
-      if (!claim || !sayVerbatim(line)) return false;
+      if (!claim) return false;
+      // sayVerbatim is the realtime session, used only when the driver asked.
+      // If it cannot take the line, the speaker claim must not stay held.
+      if (!sayVerbatim(line)) {
+        releaseSpeaker(claim);
+        return false;
+      }
       if (!claim.generation) return true;
       const watch = setInterval(async () => {
         try {
@@ -401,21 +461,13 @@
           const data = owner.ok ? await owner.json() : {};
           if (data.generation && data.generation !== claim.generation) {
             clearInterval(watch);
-            fetch(`${API}/api/radio/release`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ owner: "browser", generation: claim.generation }),
-            }).catch(() => {});
+            releaseSpeaker(claim);
           }
         } catch (_err) { /* the claim expires on its own */ }
       }, 200);
       setTimeout(() => {
         clearInterval(watch);
-        fetch(`${API}/api/radio/release`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ owner: "browser", generation: claim.generation }),
-        }).catch(() => {});
+        releaseSpeaker(claim);
       }, 12000);
       return true;
     });
@@ -452,17 +504,20 @@
         }
         return "denied";
       }
-      let player = null;
       let watch = null;
+      let url = "";
+      const release = rememberRelease(claim);
       try {
         const res = await fetch(`${API}/api/radio/render`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ plan: clips }),
         });
+        // A failed render used to return here and leave the speaker claim held,
+        // so the next equal-priority line was denied. finally releases it.
         if (!res.ok) return false;
-        const url = URL.createObjectURL(await res.blob());
-        player = new Audio(url);
+        url = URL.createObjectURL(await res.blob());
+        const player = new Audio(url);
         if (message && message.event_id) {
           fetch(`${API}/api/radio/playback`, {
             method: "POST",
@@ -470,24 +525,20 @@
             body: JSON.stringify({ event_id: message.event_id, playback: "playing" }),
           }).catch(() => {});
         }
-        const finished = await new Promise((resolve) => {
-          player.onended = () => resolve("played");
-          player.onerror = () => resolve("failed");
-          if (claim.generation) {
-            watch = setInterval(async () => {
-              try {
-                const owner = await fetch(`${API}/api/radio/owner`);
-                const data = owner.ok ? await owner.json() : {};
-                if (data.generation && data.generation !== claim.generation) {
-                  player.pause();
-                  resolve("interrupted");
-                }
-              } catch (_err) { /* keep playing until the clip ends */ }
-            }, 200);
-          }
-          player.play().catch(() => resolve("failed"));
-        });
-        URL.revokeObjectURL(url);
+        const playback = playAudio(player);
+        if (claim.generation) {
+          watch = setInterval(async () => {
+            try {
+              const owner = await fetch(`${API}/api/radio/owner`);
+              const data = owner.ok ? await owner.json() : {};
+              if (data.generation && data.generation !== claim.generation) {
+                try { player.pause(); } catch (_err) { /* already stopped */ }
+                playback.finish("interrupted");
+              }
+            } catch (_err) { /* keep playing until the clip ends */ }
+          }, 200);
+        }
+        const finished = await playback.done;
         if (message && message.event_id) {
           fetch(`${API}/api/radio/playback`, {
             method: "POST",
@@ -495,20 +546,17 @@
             body: JSON.stringify({ event_id: message.event_id, playback: finished }),
           }).catch(() => {});
         }
-        if (claim.generation) {
-          fetch(`${API}/api/radio/release`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ owner: "browser", generation: claim.generation }),
-          }).catch(() => {});
-        }
         return finished === "played";
       } catch (_err) {
         return false;
       } finally {
         if (watch) clearInterval(watch);
+        if (url) {
+          try { URL.revokeObjectURL(url); } catch (_err) { /* already revoked */ }
+        }
+        await release();
       }
-    });
+    }).catch(() => false);
     audioChain = job;
     return job;
   }

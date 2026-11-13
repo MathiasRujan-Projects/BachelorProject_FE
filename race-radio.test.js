@@ -1,0 +1,388 @@
+// Browser radio claim, release, and voice guards.
+// Run with: node --test race-radio.test.js
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { createContext, runInContext } from "node:vm";
+
+const source = readFileSync(new URL("./race-radio.js", import.meta.url), "utf8");
+
+function freshState(overrides) {
+  return Object.assign({
+    eventClaim: "grant",
+    render: "ok",
+    speak: "ok",
+    audioMode: "end",
+    revalidate: "play",
+    osSpeaks: 0,
+    audios: 0,
+    ownerGeneration: null,
+  }, overrides);
+}
+
+function line(id, extra) {
+  return Object.assign({
+    speak: true,
+    kind: "lap_radio",
+    event_id: id,
+    text: "Box this lap. Box, box.",
+    action: "BOX",
+    clips: [{ message: "PIT_002" }],
+  }, extra);
+}
+
+function endpoint(url) {
+  return String(url).split("/").pop();
+}
+
+function loadRadio(state) {
+  const calls = [];
+  let generation = 0;
+  const speech = {
+    speak() {
+      state.osSpeaks += 1;
+    },
+  };
+
+  class FakeAudio {
+    constructor() {
+      state.audios += 1;
+      if (state.audioMode === "throw") throw new Error("audio element failed");
+      this.listeners = {};
+    }
+
+    addEventListener(type, fn) {
+      this.listeners[type] = fn;
+    }
+
+    pause() {}
+
+    play() {
+      const mode = state.audioMode;
+      if (mode === "play-reject") return Promise.reject(new Error("play failed"));
+      queueMicrotask(() => {
+        if (mode === "error") {
+          if (typeof this.onerror === "function") this.onerror(new Error("media"));
+          return;
+        }
+        if (mode === "abort") {
+          if (typeof this.onabort === "function") this.onabort();
+          if (typeof this.listeners.abort === "function") this.listeners.abort();
+          return;
+        }
+        if (typeof this.onended === "function") this.onended();
+      });
+      return Promise.resolve();
+    }
+  }
+
+  async function fetchImpl(url, opts) {
+    const path = String(url);
+    const body = opts && opts.body ? JSON.parse(opts.body) : null;
+    const entry = { url: path, method: (opts && opts.method) || "GET", body };
+    calls.push(entry);
+    const name = endpoint(path);
+    if (name === "event") {
+      if (state.eventClaim === "throw") throw new Error("network");
+      if (state.eventClaim === "http") return { ok: false, status: 503 };
+      if (state.eventClaim === "bad-json") {
+        return { ok: true, status: 200, json: async () => { throw new Error("bad json"); } };
+      }
+      if (state.eventClaim === "deny") {
+        return { ok: true, status: 200, json: async () => ({ granted: false, reason: "duplicate_event" }) };
+      }
+      return { ok: true, status: 200, json: async () => ({ granted: true, event_id: body && body.event_id }) };
+    }
+    if (name === "revalidate") {
+      if (state.revalidate === "deny") return { ok: true, json: async () => ({ play: false }) };
+      return { ok: true, json: async () => ({ play: true }) };
+    }
+    if (name === "claim") {
+      generation += 1;
+      const gen = "gen-" + generation;
+      state.ownerGeneration = gen;
+      entry.generation = gen;
+      return { ok: true, json: async () => ({ granted: true, generation: gen }) };
+    }
+    if (name === "render") {
+      if (state.render === "throw") throw new Error("render failed");
+      if (state.render === "http") return { ok: false, status: 404 };
+      return { ok: true, status: 200, blob: async () => ({ byteLength: 8 }) };
+    }
+    if (name === "speak") {
+      if (state.speak === "throw") throw new Error("speak failed");
+      if (state.speak === "http") return { ok: false, status: 409 };
+      return { ok: true, status: 200, blob: async () => ({ byteLength: 8 }) };
+    }
+    if (name === "release" || name === "playback") return { ok: true, json: async () => ({ ok: true }) };
+    if (name === "owner") {
+      return { ok: true, json: async () => ({ owner: "browser", generation: state.ownerGeneration }) };
+    }
+    return { ok: false, status: 404 };
+  }
+
+  const windowObj = { speechSynthesis: speech };
+  const sandbox = {
+    window: windowObj,
+    document: {
+      addEventListener() {},
+      removeEventListener() {},
+      createElement() { return {}; },
+    },
+    navigator: { userActivation: { hasBeenActive: true } },
+    fetch: fetchImpl,
+    Audio: FakeAudio,
+    URL: {
+      createObjectURL() { return "blob:radio-test"; },
+      revokeObjectURL() {},
+    },
+    speechSynthesis: speech,
+    setTimeout,
+    clearTimeout,
+    setInterval,
+    clearInterval,
+    queueMicrotask,
+  };
+  createContext(sandbox);
+  runInContext(source, sandbox, { filename: "race-radio.js" });
+  return { radio: windowObj.RaceRadio, calls, state };
+}
+
+function names(calls) {
+  return calls.map((call) => endpoint(call.url));
+}
+
+function count(calls, name) {
+  return calls.filter((call) => endpoint(call.url) === name).length;
+}
+
+function assertNotPlayed(result) {
+  assert.notEqual(result, true);
+  assert.notEqual(result, "played");
+}
+
+test("a failed event response does not play", async () => {
+  const { radio, calls, state } = loadRadio(freshState({ eventClaim: "http" }));
+  const result = await radio.speakIfRadio(line("evt-http"));
+  assert.equal(result, false);
+  assert.equal(count(calls, "event"), 1);
+  assert.equal(count(calls, "render"), 0);
+  assert.equal(count(calls, "claim"), 0);
+  assert.equal(count(calls, "speak"), 0);
+  assert.equal(state.audios, 0);
+  assert.equal(state.osSpeaks, 0);
+  const playback = calls.filter((call) => endpoint(call.url) === "playback");
+  assert.equal(playback.length, 1);
+  assert.equal(playback[0].body.playback, "skipped");
+});
+
+test("a network error on the event claim does not play", async () => {
+  const { radio, calls, state } = loadRadio(freshState({ eventClaim: "throw" }));
+  assert.equal(await radio.speakIfRadio(line("evt-offline")), false);
+  assert.equal(count(calls, "event"), 1);
+  assert.equal(count(calls, "render"), 0);
+  assert.equal(count(calls, "claim"), 0);
+  assert.equal(state.audios, 0);
+  assert.equal(state.osSpeaks, 0);
+});
+
+test("an unreadable event response does not play", async () => {
+  const { radio, calls, state } = loadRadio(freshState({ eventClaim: "bad-json" }));
+  assert.equal(await radio.speakIfRadio(line("evt-bad")), false);
+  assert.equal(count(calls, "render"), 0);
+  assert.equal(count(calls, "claim"), 0);
+  assert.equal(state.audios, 0);
+});
+
+test("a denied event claim does not play", async () => {
+  const { radio, calls, state } = loadRadio(freshState({ eventClaim: "deny" }));
+  assert.equal(await radio.speakIfRadio(line("evt-deny")), false);
+  assert.equal(count(calls, "render"), 0);
+  assert.equal(count(calls, "claim"), 0);
+  assert.equal(state.osSpeaks, 0);
+});
+
+test("a granted event plays once and releases the speakers", async () => {
+  const { radio, calls, state } = loadRadio(freshState());
+  assert.equal(await radio.speakIfRadio(line("evt-ok")), true);
+  assert.equal(count(calls, "render"), 1);
+  assert.equal(count(calls, "claim"), 1);
+  const release = calls.filter((call) => endpoint(call.url) === "release");
+  assert.equal(release.length, 1);
+  assert.deepEqual(release[0].body, { owner: "browser", generation: "gen-1" });
+  assert.equal(state.osSpeaks, 0);
+  const played = calls.filter((call) => endpoint(call.url) === "playback" && call.body.playback === "played");
+  assert.equal(played.length, 1);
+  assert.equal(played[0].body.event_id, "evt-ok");
+});
+
+test("a failed render releases the speakers and the next line still plays", { timeout: 3000 }, async () => {
+  const state = freshState({ render: "http" });
+  const { radio, calls } = loadRadio(state);
+  assert.equal(await radio.speakIfRadio(line("evt-render-fail")), false);
+  const release = calls.filter((call) => endpoint(call.url) === "release");
+  assert.equal(release.length, 1);
+  assert.deepEqual(release[0].body, { owner: "browser", generation: "gen-1" });
+  assert.equal(state.audios, 0);
+  state.render = "ok";
+  assert.equal(await radio.speakIfRadio(line("evt-render-next")), true);
+  const order = names(calls);
+  const firstRelease = order.indexOf("release");
+  const claims = order.map((name, index) => (name === "claim" ? index : -1)).filter((index) => index >= 0);
+  assert.equal(claims.length, 2);
+  assert.ok(firstRelease !== -1 && firstRelease < claims[1]);
+  assert.equal(count(calls, "render"), 2);
+  assert.equal(state.osSpeaks, 0);
+});
+
+test("a render network error releases the speakers", async () => {
+  const { radio, calls, state } = loadRadio(freshState({ render: "throw" }));
+  assert.equal(await radio.speakIfRadio(line("evt-render-throw")), false);
+  const release = calls.filter((call) => endpoint(call.url) === "release");
+  assert.equal(release.length, 1);
+  assert.equal(release[0].body.generation, "gen-1");
+  assert.equal(state.audios, 0);
+  assert.equal(state.osSpeaks, 0);
+});
+
+async function recoversAfter(mode) {
+  const state = freshState({ audioMode: mode });
+  const { radio, calls } = loadRadio(state);
+  assert.equal(await radio.speakIfRadio(line("evt-bad-audio")), false);
+  const release = calls.filter((call) => endpoint(call.url) === "release");
+  assert.equal(release.length, 1);
+  assert.equal(release[0].body.owner, "browser");
+  assert.equal(release[0].body.generation, "gen-1");
+  state.audioMode = "end";
+  assert.equal(await radio.speakIfRadio(line("evt-after-" + mode)), true);
+  assert.equal(count(calls, "render"), 2);
+  assert.equal(count(calls, "release"), 2);
+  const played = calls.filter((call) => endpoint(call.url) === "playback" && call.body.playback === "played");
+  assert.equal(played.length, 1);
+  assert.equal(played[0].body.event_id, "evt-after-" + mode);
+  assert.equal(state.osSpeaks, 0);
+}
+
+test("an audio element error releases and later playback still runs", { timeout: 3000 }, async () => {
+  await recoversAfter("error");
+});
+
+test("an audio abort releases and later playback still runs", { timeout: 3000 }, async () => {
+  await recoversAfter("abort");
+});
+
+test("a rejected audio play releases and later playback still runs", { timeout: 3000 }, async () => {
+  await recoversAfter("play-reject");
+});
+
+test("an audio constructor failure releases and later playback still runs", { timeout: 3000 }, async () => {
+  await recoversAfter("throw");
+});
+
+test("the same event id is never played twice", { timeout: 3000 }, async () => {
+  const { radio, calls } = loadRadio(freshState());
+  const message = line("evt-same");
+  const first = radio.speakIfRadio(message);
+  const second = radio.speakIfRadio(message);
+  assert.equal(await second, false);
+  assert.equal(await first, true);
+  assert.equal(await radio.speakIfRadio(message), false);
+  assert.equal(count(calls, "event"), 1);
+  assert.equal(count(calls, "render"), 1);
+  assert.equal(count(calls, "claim"), 1);
+});
+
+test("automatic lap, damage, and track lines never use the OS voice", { timeout: 3000 }, async () => {
+  const state = freshState();
+  const { radio, calls } = loadRadio(state);
+  for (const kind of ["lap_radio", "damage", "track"]) {
+    assert.equal(await radio.speakIfRadio(line(kind + "-clip", { kind })), true);
+    assert.equal(await radio.speakIfRadio(line(kind + "-missing", {
+      kind,
+      clips: [],
+      dynamic: false,
+      text: "No clip for " + kind,
+    })), false);
+  }
+  state.render = "http";
+  assertNotPlayed(await radio.speakIfRadio(line("damage-fail", { kind: "damage" })));
+  state.render = "ok";
+  state.speak = "http";
+  assertNotPlayed(await radio.speakIfRadio(line("track-dynamic", {
+    kind: "track",
+    clips: [],
+    dynamic: true,
+    text: "Safety car deployed",
+  })));
+  assert.equal(state.osSpeaks, 0);
+  assert.equal(calls.some((call) => /speech|synthesis/i.test(call.url)), false);
+});
+
+test("a failed dynamic line releases the speakers and the next recorded line plays", { timeout: 3000 }, async () => {
+  const state = freshState({ speak: "http" });
+  const { radio, calls } = loadRadio(state);
+  assertNotPlayed(await radio.speakIfRadio(line("dyn-fail", { clips: [], dynamic: true, text: "Gap two seconds" })));
+  const release = calls.filter((call) => endpoint(call.url) === "release");
+  assert.equal(release.length, 1);
+  assert.equal(release[0].body.generation, "gen-1");
+  assert.equal(count(calls, "speak"), 1);
+  assert.equal(state.audios, 0);
+  state.speak = "ok";
+  assert.equal(await radio.speakIfRadio(line("after-dyn")), true);
+  const order = names(calls);
+  const claims = order.map((name, index) => (name === "claim" ? index : -1)).filter((index) => index >= 0);
+  assert.equal(claims.length, 2);
+  assert.ok(order.indexOf("release") < claims[1]);
+  assert.equal(state.osSpeaks, 0);
+});
+
+test("a speak network error releases the speakers", async () => {
+  const { radio, calls, state } = loadRadio(freshState({ speak: "throw" }));
+  assertNotPlayed(await radio.speakIfRadio(line("dyn-throw", { clips: [], dynamic: true, text: "Pace" })));
+  assert.equal(count(calls, "release"), 1);
+  assert.equal(state.osSpeaks, 0);
+  assert.equal(state.audios, 0);
+});
+
+test("questions and silent rows are not automatic radio", async () => {
+  const { radio, calls, state } = loadRadio(freshState());
+  assert.equal(await radio.speakIfRadio({ speak: true, kind: "question", event_id: "q1", text: "Which tyre?" }), false);
+  assert.equal(await radio.speakIfRadio({ speak: false, kind: "lap_radio", event_id: "quiet", text: "Box" }), false);
+  assert.equal(calls.length, 0);
+  assert.equal(state.osSpeaks, 0);
+  assert.equal(state.audios, 0);
+});
+
+function functionBody(name) {
+  const match = new RegExp("function\\s+" + name + "\\s*\\(").exec(source);
+  assert.ok(match, name + " is missing");
+  const open = source.indexOf("{", match.index);
+  let depth = 0;
+  for (let i = open; i < source.length; i += 1) {
+    if (source[i] === "{") depth += 1;
+    else if (source[i] === "}") {
+      depth -= 1;
+      if (depth === 0) return source.slice(open + 1, i);
+    }
+  }
+  throw new Error("unclosed " + name);
+}
+
+function stripComments(code) {
+  return code.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+}
+
+test("the OS voice guard stays on the automatic path", () => {
+  assert.match(
+    source,
+    /Automatic lap, damage, and track lines never use speechSynthesis or sayVerbatim\./,
+  );
+  const local = stripComments(functionBody("speakLocal")).replace(/\s+/g, " ").trim();
+  assert.equal(local, "return false;");
+  const automatic = ["speakIfRadio", "playRecorded", "playDynamic", "speakLocal"]
+    .map((name) => stripComments(functionBody(name)))
+    .join("\n");
+  assert.equal(automatic.includes("speechSynthesis"), false);
+  assert.equal(automatic.includes("sayVerbatim"), false);
+  assert.equal(functionBody("speakIfRadio").includes("speakLocal"), true);
+});
