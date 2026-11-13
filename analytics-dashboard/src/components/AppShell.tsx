@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import f1Logo from "../../../assets/logos/f1.svg";
-import { ViewNav, type AnalyticsView } from "./ViewNav";
+import { AreaNav, ViewNav, areaOf, type AnalyticsView } from "./ViewNav";
 
 export interface StripItem {
   k: string;
@@ -22,6 +22,7 @@ export function AppShell({
   children: ReactNode;
 }) {
   const mask = `url("${f1Logo}") no-repeat left center / contain`;
+  const area = areaOf(view);
   return (
     <div className="app">
       <header className="topbar">
@@ -44,14 +45,15 @@ export function AppShell({
         </div>
 
         <div className="top-right">
-          <ViewNav current={view} />
-          <nav className="top-nav" aria-label="Other pages">
-            <a href="../simulated_final/">Live</a>
-            <a href="../index.html">Classic</a>
-          </nav>
+          <AreaNav current={area} />
         </div>
       </header>
 
+      {area === "analytics" ? (
+        <div className="sub-nav">
+          <ViewNav current={view} />
+        </div>
+      ) : null}
       {controls ? <div className="control-bar">{controls}</div> : null}
       <main className="page">{children}</main>
     </div>

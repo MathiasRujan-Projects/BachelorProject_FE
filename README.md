@@ -22,9 +22,9 @@ The live view is a static page. It opens a WebSocket to the backend and plays ra
 - Session list with circuit, sample count, and a delete action.
 - Weather summary on a stored session.
 - ML readiness checks for a session and for the stored corpus.
-- Driver profile, engineer preferences, and the personalised model panel: calibrate, select, and activate.
+- Driver profile, engineer preferences, radio-button binding, and the personalised model panel: calibrate, select, and activate.
 
-The dashboard does not export a file. Session data stays in the API responses.
+The dashboard does not export a file. Session data stays in the API responses. The Profile page stores Hold or Toggle to Talk, the wheel button, and the open and close sounds with the driver preferences. The voice-talkback process applies them. The dashboard does not capture the microphone itself.
 
 ## Architecture
 

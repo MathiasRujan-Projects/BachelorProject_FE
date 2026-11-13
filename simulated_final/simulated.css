@@ -64,7 +64,7 @@ html, body {
   background: linear-gradient(90deg, var(--f1-red), transparent 40%);
 }
 
-.brand { display: flex; align-items: center; gap: 16px; min-width: 340px; }
+.brand { display: flex; align-items: center; gap: 16px; flex-shrink: 0; }
 .brand-f1 {
   width: 150px;
   height: 38px;
@@ -187,6 +187,28 @@ html, body {
   border-radius: 8px;
 }
 .top-nav a:hover { color: var(--text); background: var(--panel-2); }
+
+/* Same rules as .app-nav in analytics-dashboard/src/index.css. */
+.app-nav { display: flex; align-items: stretch; height: 40px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-2); overflow: hidden; }
+.app-nav__link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+  border-left: 1px solid var(--border);
+  transition: color 150ms, background 150ms;
+}
+.app-nav__link:first-child { border-left: 0; }
+.app-nav__link:hover { color: var(--text); background: var(--panel-2); }
+.app-nav__link.on { color: #fff; background: linear-gradient(180deg, color-mix(in srgb, var(--f1-red) 30%, transparent), color-mix(in srgb, var(--f1-red) 12%, transparent)); }
+.app-nav__link.on::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--f1-red); box-shadow: 0 0 10px var(--f1-red); }
 
 /* ─── Race control: viewport glow + banner ────────────────── */
 .rc-glow {
@@ -468,8 +490,176 @@ html, body {
 }
 .car-stage {
   position: absolute;
-  inset: 64px 0 0;
+  inset: 64px 0 136px;
   z-index: 1;
+}
+
+/* ─── Live pit strategy (Phase 5 operational plan) ───────── */
+.pit-plan {
+  position: absolute;
+  left: 14px;
+  right: 342px;
+  bottom: 14px;
+  z-index: 3;
+  pointer-events: auto;
+}
+.pit-card {
+  --pit-accent: var(--f1-red);
+  position: relative;
+  padding: 8px 14px 9px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(14, 17, 24, 0.9), rgba(10, 12, 17, 0.94));
+  border: 1px solid var(--border);
+  box-shadow: inset 0 2px 0 var(--pit-accent), 0 10px 30px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(6px);
+}
+.pit-card--off, .pit-card--waiting, .pit-card--unavailable { --pit-accent: #3a4255; }
+.pit-card--stale { --pit-accent: var(--orange); }
+.pit-card--track { --pit-accent: #ffc400; }
+.pit-card--track.pit-period--vsc { --pit-accent: #ff9f1a; }
+.pit-card--track.pit-period--red { --pit-accent: #ff1e2d; }
+.pit-card--finished { --pit-accent: #eef1f6; }
+.pit-head { display: flex; align-items: center; gap: 12px; min-width: 0; height: 20px; }
+.pit-title { font-size: 11px; font-weight: 900; letter-spacing: 2.4px; text-transform: uppercase; color: var(--pit-accent); }
+.pit-card--off .pit-title, .pit-card--waiting .pit-title, .pit-card--unavailable .pit-title { color: var(--muted); }
+.pit-summary { font-size: 13px; font-weight: 900; letter-spacing: 1.2px; white-space: nowrap; }
+.pit-lap { margin-left: auto; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.pit-tag { font-size: 9px; font-weight: 900; letter-spacing: 1.4px; padding: 2px 6px; border-radius: 4px; background: var(--panel-2); color: var(--muted); white-space: nowrap; }
+.pit-tag--fixture { background: #3d2a00; color: var(--yellow); }
+.pit-toast {
+  max-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  color: #111;
+  background: var(--yellow);
+  border-radius: 4px;
+  padding: 2px 0;
+  opacity: 0;
+  transition: max-width 400ms ease, opacity 300ms ease, padding 300ms ease;
+}
+.pit-toast.on { max-width: 460px; opacity: 1; padding: 2px 8px; box-shadow: 0 0 16px color-mix(in srgb, var(--yellow) 60%, transparent); }
+.pit-empty { padding: 14px 2px 8px; font-size: 13px; color: var(--muted); }
+.pit-card--track .pit-empty { color: var(--text); font-weight: 700; letter-spacing: 0.4px; }
+.pit-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 0;
+  padding-top: 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+.pit-stint { display: flex; align-items: flex-end; min-width: 0; }
+.pit-node { position: relative; flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; width: 52px; }
+.pit-box { font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: 0.4px; line-height: 14px; height: 14px; padding: 0 4px; border-radius: 3px; white-space: nowrap; }
+.pit-box.is-plan { color: #fff; background: rgba(255, 255, 255, 0.08); }
+.pit-box.is-done { color: var(--dim); }
+.pit-box.is-start { color: var(--dim); }
+.pit-tyre { position: relative; width: 46px; height: 46px; margin: 2px 0; border-radius: 50%; display: grid; place-items: center; }
+.pit-tyre__img { width: 100%; height: 100%; object-fit: contain; display: block; user-select: none; }
+.pit-tyre.is-active { box-shadow: 0 0 0 2px var(--c), 0 0 18px color-mix(in srgb, var(--c) 55%, transparent); }
+.pit-tyre.is-active .pit-tyre__img { animation: pit-spin 10s linear infinite; }
+.pit-tyre.is-completed { opacity: 0.5; filter: grayscale(0.7); }
+.pit-tyre.is-planned { opacity: 0.88; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14); }
+.pit-tyre__ph {
+  width: 40px; height: 40px; border-radius: 50%;
+  display: grid; place-items: center;
+  border: 5px solid #3a4255; background: #10131a;
+  font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--muted);
+}
+.pit-tyre__done {
+  position: absolute; right: -3px; bottom: -2px;
+  width: 16px; height: 16px; border-radius: 50%;
+  display: grid; place-items: center;
+  font-style: normal; font-size: 10px; font-weight: 900;
+  background: #1f2633; color: var(--green); border: 1px solid var(--border);
+}
+.pit-name { font-size: 9px; font-weight: 700; letter-spacing: 0.6px; color: var(--muted); white-space: nowrap; text-transform: uppercase; max-width: 70px; overflow: hidden; text-overflow: ellipsis; }
+.pit-stint.is-active .pit-name { color: var(--text); }
+@keyframes pit-spin { to { transform: rotate(360deg); } }
+
+.pit-line { position: relative; flex: 1 1 auto; min-width: 28px; display: flex; flex-direction: column; justify-content: flex-end; padding: 0 2px 28px; border-radius: 6px; }
+.pit-laps { display: block; text-align: center; font-size: 12px; font-weight: 700; color: var(--text); line-height: 16px; white-space: nowrap; }
+.pit-line__bar { position: relative; display: block; height: 6px; margin: 3px 0 2px; border-radius: 3px; background: color-mix(in srgb, var(--c) 34%, #1b2030); overflow: hidden; }
+.pit-line__bar b { position: absolute; inset: 0 auto 0 0; background: var(--c); border-radius: 3px; box-shadow: 0 0 10px color-mix(in srgb, var(--c) 60%, transparent); }
+.pit-stint.is-planned .pit-line__bar { background: repeating-linear-gradient(90deg, var(--c) 0 10px, transparent 10px 16px); opacity: 0.75; }
+.pit-stint.is-completed .pit-line__bar { opacity: 0.45; }
+.pit-stint.is-completed .pit-laps { color: var(--muted); }
+.pit-line.is-neutral .pit-line__bar { background: repeating-linear-gradient(90deg, #8c95a8 0 4px, transparent 4px 8px); }
+.pit-range { display: block; text-align: center; font-size: 10px; color: var(--dim); white-space: nowrap; }
+
+.pit-gap { flex: 0 0 64px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 30px; }
+.pit-gap span { font-size: 8px; line-height: 10px; font-weight: 900; letter-spacing: 1px; color: var(--dim); text-align: center; margin-bottom: 4px; }
+.pit-gap i { display: block; width: 100%; height: 2px; background: repeating-linear-gradient(90deg, #5a6275 0 3px, transparent 3px 7px); }
+
+.pit-flag { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; padding: 0 0 18px 0; margin-left: -2px; }
+.pit-flag__cloth {
+  width: 30px; height: 22px;
+  border-left: 2px solid #c9ced6;
+  background: repeating-conic-gradient(#f4f5f7 0 25%, #111 0 50%) 0 0 / 10px 10px;
+  border-radius: 0 3px 3px 0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  transform-origin: left center;
+}
+.pit-flag__label { font-size: 10px; color: var(--muted); margin-top: 4px; }
+.pit-card--finished .pit-flag__cloth { animation: pit-wave 1.4s ease-in-out infinite; }
+@keyframes pit-wave { 50% { transform: skewY(-6deg) scaleX(0.92); } }
+
+.pit-foot { margin-top: 2px; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pit-card--demo { --pit-accent: #e0b01a; }
+.pit-card--demo .pit-head { height: auto; min-height: 20px; flex-wrap: wrap; row-gap: 4px; }
+.pit-tag--demo { background: #3d2a00; color: var(--yellow); }
+.pit-demo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 6px; }
+.pit-demo button, .pit-demo select {
+  background: #0d1118;
+  color: var(--text);
+  border: 1px solid #3a4255;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pit-demo button:disabled { opacity: 0.55; cursor: default; }
+.pit-demo label { display: flex; align-items: center; gap: 6px; color: var(--dim); font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+.pit-demo select { text-transform: none; letter-spacing: 0; max-width: 100%; }
+
+/* Strategy change: the race-control glow (rc-pulse) scoped to one element, three pulses, then off. */
+.pit-glow {
+  --rc: var(--c, var(--yellow));
+  animation: pit-glow 1.6s ease-in-out 3;
+  animation-delay: var(--glow-delay, 0s);
+}
+.pit-box.pit-glow, [data-glow="flag"].pit-glow { --rc: var(--yellow); }
+@keyframes pit-glow {
+  0%, 100% {
+    box-shadow:
+      0 0 0 2px var(--rc),
+      0 0 18px 2px var(--rc),
+      0 0 46px 8px color-mix(in srgb, var(--rc) 45%, transparent);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--rc) 70%, transparent),
+      0 0 8px 1px color-mix(in srgb, var(--rc) 45%, transparent),
+      0 0 22px 4px color-mix(in srgb, var(--rc) 18%, transparent);
+  }
+}
+.pit-tyre.is-active.pit-glow .pit-tyre__img { animation: pit-spin 10s linear infinite; }
+.pit-card--revised { animation: pit-revised 1.6s ease-in-out 3; }
+@keyframes pit-revised { 50% { border-color: color-mix(in srgb, var(--yellow) 70%, transparent); } }
+.pit-card--revised .pit-stint { animation: pit-enter 500ms ease-out; }
+@keyframes pit-enter { from { opacity: 0; transform: translateY(6px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .pit-tyre.is-active .pit-tyre__img, .pit-card--finished .pit-flag__cloth, .pit-card--revised .pit-stint { animation: none; }
+  .pit-glow { animation-iteration-count: 1; animation-duration: 4.8s; }
+  .pit-toast { transition: none; }
 }
 #carCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .hero-status {
@@ -936,6 +1126,31 @@ html, body {
 .tr-card.old .tr-body { padding: 8px 12px; gap: 5px; }
 
 /* ─── Responsive ─────────────────────────────────────────── */
+@media (max-width: 1800px) {
+  .brand-text { display: none; }
+  .brand-f1 { width: 110px; }
+  .ss-item { padding: 0 14px; }
+}
+@media (max-width: 1500px) {
+  .app-nav__link { padding: 0 10px; font-size: 11px; letter-spacing: 0.6px; }
+  .pit-node { width: 50px; }
+  .pit-tyre { width: 38px; height: 38px; }
+  .pit-tyre__ph { width: 34px; height: 34px; border-width: 4px; font-size: 10px; }
+  .pit-stint { min-width: 84px; }
+  .pit-line { min-width: 34px; }
+  .pit-laps { font-size: 11px; order: 2; }
+  .pit-range { display: none; }
+  .pit-name { display: none; }
+  .pit-line { padding-bottom: 6px; }
+  .pit-box { font-size: 9px; padding: 0 2px; }
+  .pit-flag { padding-bottom: 6px; }
+  .pit-gap { padding-bottom: 18px; flex-basis: 52px; }
+  .pit-plan { right: 14px; }
+  .hero { min-height: 440px; }
+  .hero-rail { bottom: 158px; }
+  .car-stage { bottom: 148px; }
+  .pit-demo button, .pit-demo select { font-size: 10px; padding: 3px 8px; }
+}
 @media (max-width: 1500px) {
   .layout { grid-template-columns: 270px minmax(0, 1fr) 400px; }
   .ss-item { padding: 0 12px; }
@@ -950,4 +1165,7 @@ html, body {
   .map-wrap { height: 340px; flex: none; }
   .trace-wrap { height: 200px; flex: none; }
   .session-strip { display: none; }
+  .topbar { height: auto; flex-wrap: wrap; padding: 10px 16px; gap: 10px; position: static; }
+  .top-right { flex-wrap: wrap; gap: 8px; }
+  .app-nav { max-width: 100%; overflow-x: auto; }
 }

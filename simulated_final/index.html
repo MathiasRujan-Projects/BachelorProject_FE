@@ -7,12 +7,20 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Titillium+Web:wght@400;600;700;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="simulated.css?v=26" />
+  <link rel="stylesheet" href="simulated.css?v=33" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/"
+    }
+  }
+  </script>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js" crossorigin />
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/loaders/GLTFLoader.js" crossorigin />
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/utils/BufferGeometryUtils.js" crossorigin />
-  <link rel="modulepreload" href="car3d.js?v=44" />
+  <link rel="modulepreload" href="car3d.js?v=45" />
   <link rel="preload" href="../3dModel/fia_f1_2026_car_opt.glb" as="fetch" crossorigin="anonymous" fetchpriority="high" />
 </head>
 <body>
@@ -71,8 +79,11 @@
           <span class="dot"></span>Test data
         </button>
       </div>
-      <nav class="top-nav">
-        <a href="../analytics/">Analytics</a>
+      <nav class="app-nav" aria-label="Application areas">
+        <a class="app-nav__link on" href="./" aria-current="page">Race Center</a>
+        <a class="app-nav__link" href="../analytics/#strategy">Strategy Lab</a>
+        <a class="app-nav__link" href="../analytics/#charts">Analytics</a>
+        <a class="app-nav__link" href="../analytics/#profile">Driver &amp; Settings</a>
       </nav>
     </div>
   </header>
@@ -200,6 +211,8 @@
             </div>
           </div>
         </div>
+
+        <div class="pit-plan" id="pitPlan" role="region" aria-label="Operational pit strategy" aria-live="polite"></div>
       </div>
 
       <div class="center-bottom">
@@ -257,7 +270,7 @@
           <span class="panel-tag live-tag">AI ENGINEER</span>
         </div>
         <div class="radio-controls">
-          <button type="button" id="radioPtt" class="radio-ptt">Hold to talk</button>
+          <button type="button" id="radioPtt" class="radio-ptt">Wheel radio</button>
           <form id="radioAskForm" class="radio-ask">
             <input id="radioAsk" type="text" maxlength="240" placeholder="Ask the engineer" autocomplete="off" />
             <button type="submit">Ask</button>
@@ -271,15 +284,7 @@
     </section>
   </main>
 
-  <script type="importmap">
-  {
-    "imports": {
-      "three": "https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js",
-      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/"
-    }
-  }
-  </script>
-  <script src="../race-radio.js?v=4"></script>
-  <script type="module" src="simulated.js?v=66"></script>
+  <script src="../race-radio.js?v=5"></script>
+  <script type="module" src="simulated.js?v=71"></script>
 </body>
 </html>

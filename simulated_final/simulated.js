@@ -1,4 +1,5 @@
-import { RaceCar3D, WEAR_GRADIENT, DAMAGE_GRADIENT, gradientCss } from "./car3d.js?v=44";
+import { RaceCar3D, WEAR_GRADIENT, DAMAGE_GRADIENT, COMPOUND_HEX, gradientCss } from "./car3d.js?v=45";
+import { PitStrategyCard, fixtureFromUrl } from "./pit-strategy.js?v=4";
 
 const API = "http://localhost:8000";
 const WS_URL = "ws://localhost:8000/ws";
@@ -63,6 +64,8 @@ const COMPOUNDS = {
   7: { name: "Intermediate", img: "Intermediate.png" },
   8: { name: "Wet", img: "Wet.png" },
 };
+
+const COMPOUND_CSS = Object.fromEntries(Object.entries(COMPOUND_HEX).map(([k, hex]) => [k, `#${hex.toString(16).padStart(6, "0")}`]));
 
 // ─── Helpers ───────────────────────────────────────────────────────────────
 function fmtLap(ms) {
@@ -776,9 +779,14 @@ const currentPlayer = { name: "Player", team: UNKNOWN_TEAM };
 const WORD_MS = 190;
 
 function pushRadio(item) {
-  if (radio.items.some((r) => r.id === item.id)) return;
+  const existing = radio.items.find((r) => r.id === item.id);
+  if (existing) {
+    existing.playback = item.playback || existing.playback;
+    renderRadio();
+    return;
+  }
   radio.items.unshift(item);
-  radio.items.length = Math.min(radio.items.length, 3);
+  radio.items.length = Math.min(radio.items.length, 8);
   renderRadio();
 }
 
@@ -800,7 +808,7 @@ function radioCardHtml(item, fresh) {
     </header>
     <div class="tr-body">
       ${lines}
-      <div class="tr-meta">${action ? `<span class="eng-pill ${escapeHtml(action)}">${escapeHtml(action.replace("_", " ").toUpperCase())}</span>` : ""}<span>${escapeHtml(item.lapTxt || "")}</span></div>
+      <div class="tr-meta">${action ? `<span class="eng-pill ${escapeHtml(action)}">${escapeHtml(action.replace("_", " ").toUpperCase())}</span>` : ""}${item.playback ? `<span>${escapeHtml(item.playback)}</span>` : ""}<span>${escapeHtml(item.lapTxt || "")}</span></div>
     </div>
   </article>`;
 }
@@ -814,7 +822,11 @@ function renderRadio() {
   const newest = radio.items[0];
   const fresh = newest.id !== radio.shownId;
   radio.shownId = newest.id;
+  const scroll = feed.scrollTop;
+  const before = feed.scrollHeight;
   feed.innerHTML = radio.items.map((it, i) => radioCardHtml(it, i === 0 && fresh)).join("");
+  const grew = feed.scrollHeight - before;
+  feed.scrollTop = scroll > 0 ? scroll + Math.max(0, grew) : 0;
   if (!fresh) return;
   clearInterval(radio.revealTimer);
   const words = [...feed.querySelectorAll(".tr-card.fresh .w")];
@@ -836,17 +848,18 @@ async function pollEngineer() {
     const res = await fetch(`${API}/api/race-engineer/messages`);
     if (!res.ok) return;
     const payload = await res.json();
-    const msgs = Array.isArray(payload.messages) ? payload.messages.slice(-4) : [];
+    const msgs = Array.isArray(payload.messages) ? payload.messages.slice(-8) : [];
     for (const m of msgs) {
       if (window.RaceRadio) RaceRadio.speakIfRadio(m);
       const lines = Array.isArray(m.lines) && m.lines.length
         ? m.lines.map((l) => ({ who: l.who === "driver" ? "driver" : "engineer", text: l.text || "" }))
         : [{ who: "engineer", text: m.text || "" }];
       pushRadio({
-        id: `live-${m.emitted_utc}`,
+        id: m.event_id ? `live-${m.event_id}` : `live-${m.emitted_utc}`,
         driver: currentPlayer.name,
         team: currentPlayer.team,
         action: m.action,
+        playback: m.playback || "",
         lapTxt: m.live_lap != null ? `LAP ${m.live_lap}` : m.lap_number != null ? `AFTER LAP ${m.lap_number}` : "",
         lines: lines,
       });
@@ -869,17 +882,19 @@ if (window.RaceRadio) {
       event.preventDefault();
       const input = $("radioAsk");
       const text = (input.value || "").trim();
-      if (!text) return;
+      if (!text || askForm.dataset.busy === "1") return;
+      askForm.dataset.busy = "1";
       input.value = "";
       if (radioStatus) radioStatus.textContent = "Asking...";
       try {
         const data = await RaceRadio.askText(text);
         pushRadio({
-          id: `live-${data.emitted_utc || Date.now()}`,
+          id: data.event_id ? `live-${data.event_id}` : `live-${data.emitted_utc || Date.now()}`,
           driver: currentPlayer.name,
           team: currentPlayer.team,
           action: "",
-          lapTxt: "RADIO",
+          playback: data.playback || "",
+          lapTxt: data.lap != null ? `LAP ${data.lap}` : "RADIO",
           lines: [
             { who: "driver", text: text },
             { who: "engineer", text: data.engineer || "" },
@@ -888,6 +903,8 @@ if (window.RaceRadio) {
         if (radioStatus) radioStatus.textContent = "Answered";
       } catch (_err) {
         if (radioStatus) radioStatus.textContent = "Could not reach the engineer";
+      } finally {
+        askForm.dataset.busy = "0";
       }
     });
   }
@@ -1044,6 +1061,14 @@ function demoFrame(now) {
 let latest = null;
 let liveAt = 0;
 let source = "demo";
+const pitCard = new PitStrategyCard($("pitPlan"), {
+  api: API,
+  tyresPath: TYRES,
+  compounds: COMPOUNDS,
+  colors: COMPOUND_CSS,
+  fixture: fixtureFromUrl(window.location.search),
+});
+pitCard.setMode(source === "live" ? "live" : "demo");
 const TEST_LAP_S = 5;
 let testLaps = [];
 let testStart = 0;
@@ -1219,8 +1244,14 @@ function setSource(next) {
   demoRadioFired = new Set();
   testFired = new Set();
   renderRadio();
-  if (source === "demo") demoStart = performance.now();
-  if (source === "live") void pollEngineer();
+  if (source === "demo") {
+    demoStart = performance.now();
+    pitCard.setMode("demo");
+  }
+  if (source === "live") {
+    void pollEngineer();
+    pitCard.setMode("live");
+  }
   syncSourceButtons();
 }
 
@@ -1236,6 +1267,7 @@ async function startTest() {
     testStart = performance.now();
     testFired = new Set();
     source = "test";
+    pitCard.setMode("off");
     radio.items = [];
     radio.shownId = null;
     renderRadio();
@@ -1317,7 +1349,14 @@ connect();
 function frame(now) {
   if (source === "live") {
     syncSourceButtons();
-    if (latest) render(latest, now);
+    if (latest) {
+      pitCard.setLive({
+        session: latest.session_uid,
+        visualId: latest.tyre_data?.tyre_compound_visual,
+        lap: latest.lap?.current_lap_num,
+      });
+      render(latest, now);
+    }
   } else if (source === "test") {
     render(testFrame(now), now);
   } else {

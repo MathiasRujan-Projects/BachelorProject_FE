@@ -113,7 +113,7 @@ const DAMAGE_STOPS = [[0, 0x18d35a], [40, 0xffd23f], [80, 0xff1e2d]];
 // On the car only damaged parts are tinted, so the scale starts at yellow.
 const DAMAGE_TINT_STOPS = [[0, 0xffd23f], [45, 0xff8a00], [80, 0xff1e2d]];
 // Pirelli sidewall / logo colours (UDP visual compound ids).
-const COMPOUND_HEX = {
+export const COMPOUND_HEX = {
   16: 0xe10600,
   17: 0xffd200,
   18: 0xf4f5f7,
