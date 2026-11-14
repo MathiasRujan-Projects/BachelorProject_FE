@@ -13,6 +13,7 @@
 
   const spoken = new Set();
   const talkbackAnswerAudioStarted = new Set();
+  const claimDeniedSession = new Set();
   const inflightPlayback = new Map();
   const playbackInFlight = new Set();
   let activeRadioEventId = null;
@@ -62,7 +63,9 @@
     if (!message || !message.event_id) return;
     const id = String(message.event_id);
     persistSpokenEventId(id);
+    claimDeniedSession.delete(id);
     if (message.kind === "talkback") talkbackAnswerAudioStarted.add(id);
+    activeRadioEventId = id;
   }
 
   function waitPlaybackBackoff(attempt) {
@@ -107,10 +110,7 @@
   }
 
   function talkbackAnswerAudioActive(answerEventId) {
-    if (!answerEventId) return false;
-    if (talkbackAnswerAudioStarted.has(answerEventId)) return true;
-    if (activeRadioEventId === answerEventId && (activePlayer || activeAbort)) return true;
-    return false;
+    return !!(answerEventId && talkbackAnswerAudioStarted.has(answerEventId));
   }
 
   function shouldDropTalkbackAck(message) {
@@ -393,6 +393,7 @@
 
     const id = dedupeId(message);
     if (!id || playbackCommitted(message)) return false;
+    if (message.event_id && claimDeniedSession.has(String(message.event_id))) return false;
 
     if (!hasValidEmittedUtc(message) || ageSeconds(message) > MAX_CALL_AGE_S) {
       rememberFeedPermanent(message);
@@ -421,11 +422,13 @@
       ticket = { granted: false };
     }
     if (!ticket || ticket.granted !== true) {
-      reportPlayback(message, "skipped");
       if (mayRetryPlayback(message, attempt)) {
         await waitPlaybackBackoff(attempt);
         return speakIfRadioAttempt(message, attempt + 1);
       }
+      if (message.event_id) claimDeniedSession.add(String(message.event_id));
+      const denyReason = ticket && ticket.reason ? String(ticket.reason) : "";
+      if (denyReason !== "duplicate_event") reportPlayback(message, "skipped");
       return false;
     }
 
@@ -441,12 +444,7 @@
       : (message.dynamic ? playDynamic(message, priority) : Promise.resolve(speakLocal(message.text)));
     const ok = await play;
 
-    if (ok === "retryable" && mayRetryPlayback(message, attempt)) {
-      await waitPlaybackBackoff(attempt);
-      return speakIfRadioAttempt(message, attempt + 1);
-    }
-
-    if (ok !== true && ok !== "played" && ok !== false && ok !== "retryable") {
+    if (ok !== true && ok !== "played" && ok !== false) {
       reportPlayback(message, "failed");
       if (ok !== "denied") setStatus("Engineer audio failed. The line is in Team Radio.");
     }
@@ -484,14 +482,20 @@
         if (!res || !res.ok) return { granted: false };
         return res.json();
       })
-      .then((data) => (data && data.granted === true ? data : { granted: false }))
-      .catch(() => ({ granted: false }));
+      .then((data) => {
+        if (data && data.granted === true) return data;
+        return {
+          granted: false,
+          reason: data && data.reason ? String(data.reason) : "",
+        };
+      })
+      .catch(() => ({ granted: false, reason: "" }));
   }
 
   function revalidate(message) {
-    if (!message || !message.event_id) return Promise.resolve({ play: true });
     const critical = resolvePriority(message) >= PRIORITY_CRITICAL;
     const failClosed = () => (critical ? { play: true } : { play: false });
+    if (!message || !message.event_id) return Promise.resolve(failClosed());
     return fetch(`${API}/api/radio/revalidate`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -595,35 +599,53 @@
         let url = "";
         const release = rememberRelease(claim);
         const radioEventId = message && message.event_id ? String(message.event_id) : "";
+        let speakTry = 0;
         try {
-          if (radioEventId) activeRadioEventId = radioEventId;
-          const res = await fetch(`${API}/api/radio/speak`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              text: message.text || "",
-              event_id: message.event_id,
-              kind: message.kind,
-              priority: priority,
-            }),
-            signal: signal,
-          });
-          if (signal.aborted) return false;
-          if (!res.ok) return res.status === 503 ? "retryable" : "failed";
-          url = URL.createObjectURL(await res.blob());
-          const player = new Audio(url);
-          markPlaybackStarted(message);
-          reportPlayback(message, "playing");
-          const playback = playAudio(player);
-          bindActivePlayer(player, playback.finish);
-          watchOwner(claim, player, playback);
-          const finished = await playback.done;
-          if (signal.aborted || finished === "interrupted") return false;
-          reportPlayback(message, finished === "played" ? "played" : "failed");
-          return finished === "played";
-        } catch (err) {
-          if (err && err.name === "AbortError") return false;
-          return "retryable";
+          while (speakTry <= PLAYBACK_RETRY_MAX) {
+            if (signal.aborted) return false;
+            let res;
+            try {
+              res = await fetch(`${API}/api/radio/speak`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  text: message.text || "",
+                  event_id: message.event_id,
+                  kind: message.kind,
+                  priority: priority,
+                }),
+                signal: signal,
+              });
+            } catch (err) {
+              if (err && err.name === "AbortError") return false;
+              if (speakTry < PLAYBACK_RETRY_MAX) {
+                speakTry += 1;
+                await waitPlaybackBackoff(speakTry - 1);
+                continue;
+              }
+              return "failed";
+            }
+            if (!res.ok) {
+              if (res.status === 503 && speakTry < PLAYBACK_RETRY_MAX) {
+                speakTry += 1;
+                await waitPlaybackBackoff(speakTry - 1);
+                continue;
+              }
+              return "failed";
+            }
+            url = URL.createObjectURL(await res.blob());
+            const player = new Audio(url);
+            markPlaybackStarted(message);
+            reportPlayback(message, "playing");
+            const playback = playAudio(player);
+            bindActivePlayer(player, playback.finish);
+            watchOwner(claim, player, playback);
+            const finished = await playback.done;
+            if (signal.aborted || finished === "interrupted") return false;
+            reportPlayback(message, finished === "played" ? "played" : "failed");
+            return finished === "played";
+          }
+          return "failed";
         } finally {
           if (activeRadioEventId === radioEventId) activeRadioEventId = null;
           if (activeOwnerWatch) {
@@ -667,7 +689,6 @@
         const release = rememberRelease(claim);
         const radioEventId = message && message.event_id ? String(message.event_id) : "";
         try {
-          if (radioEventId) activeRadioEventId = radioEventId;
           const res = await fetch(`${API}/api/radio/render`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },

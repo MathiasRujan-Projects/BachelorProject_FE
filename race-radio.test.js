@@ -127,6 +127,12 @@ function loadRadio(state, opts) {
           return { ok: true, status: 200, json: async () => ({ granted: false, reason: "duplicate_event" }) };
         }
       }
+      if (state.eventClaim === "duplicate-second") {
+        state.eventTries = (state.eventTries || 0) + 1;
+        if (state.eventTries > 1) {
+          return { ok: true, status: 200, json: async () => ({ granted: false, reason: "duplicate_event" }) };
+        }
+      }
       return { ok: true, status: 200, json: async () => ({ granted: true, event_id: body && body.event_id }) };
     }
     if (name === "revalidate") {
@@ -233,7 +239,7 @@ test("a failed event response does not play", async () => {
   assert.equal(state.audios, 0);
   assert.equal(state.osSpeaks, 0);
   const playback = calls.filter((call) => endpoint(call.url) === "playback");
-  assert.equal(playback.length, 3);
+  assert.equal(playback.length, 1);
   assert.equal(playback[0].body.playback, "skipped");
 });
 
@@ -401,9 +407,9 @@ test("a failed dynamic line releases the speakers and the next recorded line pla
 test("a speak network error releases the speakers", async () => {
   const { radio, calls, state } = loadRadio(freshState({ speak: "throw" }));
   assertNotPlayed(await radio.speakIfRadio(line("dyn-throw", { clips: [], dynamic: true, text: "Pace" })));
-  assert.equal(count(calls, "event"), 3);
+  assert.equal(count(calls, "event"), 1);
   assert.equal(count(calls, "speak"), 3);
-  assert.equal(count(calls, "release"), 3);
+  assert.equal(count(calls, "release"), 1);
   assert.equal(state.osSpeaks, 0);
   assert.equal(state.audios, 0);
 });
@@ -634,7 +640,58 @@ test("a 503 from speak is retried and plays", { timeout: 5000 }, async () => {
   })), true);
   assert.equal(state.speakTries, 2);
   assert.equal(count(calls, "speak"), 2);
-  assert.equal(count(calls, "event"), 2);
+  assert.equal(count(calls, "event"), 1);
+});
+
+test("503 speak retry keeps the first event claim", { timeout: 5000 }, async () => {
+  const { radio, calls } = loadRadio(freshState({
+    speak: "503-then-ok",
+    eventClaim: "duplicate-second",
+  }));
+  assert.equal(await radio.speakIfRadio(talkbackAnswer("ans-503-claim")), true);
+  assert.equal(count(calls, "event"), 1);
+  assert.equal(count(calls, "speak"), 2);
+  const skipped = calls.filter((call) => endpoint(call.url) === "playback" && call.body.playback === "skipped");
+  assert.equal(skipped.length, 0);
+});
+
+test("ack plays while answer speak is in flight before audio", { timeout: 5000 }, async () => {
+  const state = freshState({ speak: "slow", speakDelayMs: 200 });
+  const { radio, calls } = loadRadio(state);
+  const answerId = "ans-speak-flight";
+  const answerPromise = radio.speakIfRadio(talkbackAnswer(answerId));
+  for (let i = 0; i < 100 && count(calls, "speak") < 1; i += 1) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  assert.equal(count(calls, "speak"), 1);
+  assert.equal(count(calls, "render"), 0);
+  assert.equal(await radio.speakIfRadio(talkbackAck("ack-speak-flight", answerId)), true);
+  assert.equal(await answerPromise, true);
+  assert.equal(count(calls, "render"), 1);
+  assert.equal(state.audios, 2);
+});
+
+test("exhausted claim deny is not retried on every poll", { timeout: 5000 }, async () => {
+  const { radio, calls } = loadRadio(freshState({ eventClaim: "deny" }));
+  const row = line("evt-poll-deny");
+  assert.equal(await radio.speakIfRadio(row), false);
+  const eventsAfter = count(calls, "event");
+  assert.equal(eventsAfter, 3);
+  assert.equal(await radio.speakIfRadio(row), false);
+  assert.equal(count(calls, "event"), eventsAfter);
+});
+
+test("revalidate without event_id fails closed for talkback", async () => {
+  const { radio, calls } = loadRadio(freshState());
+  assert.equal(await radio.speakIfRadio({
+    speak: true,
+    kind: "talkback",
+    dynamic: true,
+    clips: [],
+    text: "Copy.",
+    emitted_utc: new Date().toISOString(),
+  }), false);
+  assert.equal(count(calls, "speak"), 0);
 });
 
 test("revalidate errors fail closed for talkback but not for critical", { timeout: 3000 }, async () => {
