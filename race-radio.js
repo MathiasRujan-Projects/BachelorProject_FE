@@ -1,25 +1,20 @@
 /* Team radio voice + typed questions. The long-lived API key never reaches this file. */
 (function () {
   const API = "http://localhost:8000";
-  // A call older than this is history, not radio: it is shown in the box but never read out.
   const MAX_CALL_AGE_S = 120;
-  // A response that never reports "done" must not silence the engineer for the rest of the race.
-  const BUSY_TIMEOUT_MS = 25000;
-  let pc = null;
-  let dc = null;
-  let micStream = null;
-  let audioEl = null;
-  let connecting = null;
+  const PRIORITY_CRITICAL = 40;
+  const PRIORITY_URGENT = 30;
+  const PRIORITY_TALKBACK = 20;
+  const PRIORITY_COMMENTARY = 15;
+  const RADIO_KINDS = new Set(["lap_radio", "damage", "track", "talkback"]);
+
   const spoken = new Set();
-  let holding = false;
-  let armed = false;
-  let pendingDriver = "";
   let statusFn = null;
   let cardFn = null;
-  let busy = false;
-  let busySince = 0;
-  const sayQueue = [];
-  const pending = new Map();
+  let liveStatusTimer = null;
+  let pttButton = null;
+  let pttGetText = null;
+  let pttHolding = false;
 
   let lastStatus = "";
   function setStatus(text) {
@@ -27,209 +22,144 @@
     if (statusFn) statusFn(text);
   }
 
-  function isOpen() {
-    return !!dc && dc.readyState === "open";
-  }
-
-  function sendNow(line) {
-    dc.send(JSON.stringify({
-      type: "conversation.item.create",
-      item: {
-        type: "message",
-        role: "user",
-        content: [{ type: "input_text", text: "Say this to the driver verbatim, then stop: " + line }],
-      },
-    }));
-    dc.send(JSON.stringify({ type: "response.create" }));
-    busy = true;
-    busySince = Date.now();
-  }
-
-  function flushQueue() {
-    if (!isOpen() || !sayQueue.length) return;
-    if (busy && Date.now() - busySince < BUSY_TIMEOUT_MS) return;
-    sendNow(sayQueue.shift());
-  }
-
-  // Automatic lap, damage, and track lines never use speechSynthesis or sayVerbatim.
-  // The browser voice is not an engineer voice. Recorded clips or the configured
-  // ElevenLabs voice play; otherwise the line stays silent. speakLocal is the
-  // guard and always refuses, so the OS voice cannot be used for automatic radio.
-  function speakLocal(_line) {
-    return false;
-  }
-
   function userHasClicked() {
     return !navigator.userActivation || navigator.userActivation.hasBeenActive;
   }
 
-  // One response at a time: a second "response.create" while one is running is rejected by the API
-  // and the call is lost. Lines wait their turn instead.
-  function sayVerbatim(line) {
-    if (!line || !isOpen()) return false;
-    sayQueue.push(line);
-    flushQueue();
-    return true;
+    // Automatic lap, damage, track, and talkback lines never use speechSynthesis.
+  function speakLocal(_line) {
+    return false;
   }
 
-  const handledCalls = new Set();
-
-  async function handleTool(callId) {
-    if (!callId || handledCalls.has(callId)) return;
-    handledCalls.add(callId);
-    let brief = {};
-    try {
-      const res = await fetch(`${API}/api/race-engineer/brief`);
-      if (res.ok) brief = await res.json();
-    } catch (_err) {
-      brief = { action: null, decision_reason: "Brief unavailable" };
-    }
-    if (!isOpen()) return;
-    dc.send(JSON.stringify({
-      type: "conversation.item.create",
-      item: {
-        type: "function_call_output",
-        call_id: callId,
-        output: JSON.stringify(brief),
-      },
-    }));
-    dc.send(JSON.stringify({ type: "response.create" }));
+  function hasValidEmittedUtc(message) {
+    const raw = String((message && message.emitted_utc) || "")
+      .replace(" UTC", "Z")
+      .replace(" ", "T")
+      .trim();
+    if (!raw) return false;
+    return Number.isFinite(Date.parse(raw));
   }
 
-  function onEvent(raw) {
-    let evt;
-    try {
-      evt = JSON.parse(raw);
-    } catch (_err) {
-      return;
-    }
-    const type = evt.type || "";
-    if (type === "response.created") {
-      busy = true;
-      busySince = Date.now();
-      return;
-    }
-    if (type === "response.done") {
-      busy = false;
-      flushQueue();
-      return;
-    }
-    if (type === "error") {
-      busy = false;
-      flushQueue();
-      return;
-    }
-    if (type === "response.function_call_arguments.done" && evt.call_id) {
-      handleTool(evt.call_id);
-      return;
-    }
-    if (type === "response.output_item.done" && evt.item && evt.item.type === "function_call" && evt.item.call_id) {
-      handleTool(evt.item.call_id);
-      return;
-    }
-    if (type === "conversation.item.input_audio_transcription.completed" && evt.transcript) {
-      pendingDriver = String(evt.transcript).trim();
-      return;
-    }
-    if ((type === "response.output_audio_transcript.done" || type === "response.audio_transcript.done") && evt.transcript) {
-      const said = String(evt.transcript).trim();
-      const driver = pendingDriver;
-      pendingDriver = "";
-      if (cardFn) {
-        cardFn({ driver: driver, engineer: said });
-      }
-      // A call the engineer volunteers is already in the feed; only a conversation is posted back.
-      if (driver) {
-        fetch(`${API}/api/race-engineer/exchange`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ driver: driver, engineer: said }),
-        }).catch(() => {});
-      }
-    }
+  function ageSeconds(message) {
+    if (!hasValidEmittedUtc(message)) return Infinity;
+    const raw = String(message.emitted_utc).replace(" UTC", "Z").replace(" ", "T");
+    const t = Date.parse(raw);
+    return Number.isFinite(t) ? (Date.now() - t) / 1000 : Infinity;
   }
 
-  // The microphone is only needed to talk. Without it the radio still listens for calls.
-  async function openMic() {
-    try {
-      micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const track = micStream.getAudioTracks()[0];
-      track.enabled = false;
-      pc.addTrack(track, micStream);
-      return true;
-    } catch (_err) {
-      micStream = null;
-      pc.addTransceiver("audio", { direction: "recvonly" });
-      return false;
-    }
+  function dedupeId(message) {
+    if (message && message.event_id) return String(message.event_id);
+    if (message && message.emitted_utc) return String(message.emitted_utc);
+    if (message && message.text) return String(message.text);
+    return "";
   }
 
-  async function ensureSession() {
-    if (isOpen()) return;
-    if (connecting) return connecting;
-    connecting = (async () => {
-      setStatus("Connecting radio...");
-      pc = new RTCPeerConnection();
-      audioEl = document.createElement("audio");
-      audioEl.autoplay = true;
-      pc.ontrack = (event) => {
-        audioEl.srcObject = event.streams[0];
-        const play = audioEl.play();
-        if (play && play.catch) play.catch(() => {});
-      };
-      const hasMic = await openMic();
-      dc = pc.createDataChannel("oai-events");
-      dc.onmessage = (event) => onEvent(event.data);
-      dc.onopen = () => {
-        setStatus(hasMic ? "Radio ready. Hold to talk." : "Radio on (no microphone: you hear the engineer, you cannot talk).");
-        flushQueue();
-      };
-      dc.onclose = () => {
-        busy = false;
-        setStatus("Talk link closed. Hold to talk to reconnect. Engineer calls still play.");
-      };
-      const offer = await pc.createOffer();
-      await pc.setLocalDescription(offer);
-      await new Promise((resolve) => {
-        if (pc.iceGatheringState === "complete") {
-          resolve();
-          return;
+  function linePriority(message) {
+    if (message.kind === "talkback") return PRIORITY_TALKBACK;
+    const action = String(message.action || "").toUpperCase();
+    const kind = message.kind;
+    const importance = Number(message.importance) || 0;
+    if (importance >= 5 || action === "BOX" || kind === "damage" || kind === "track") {
+      return PRIORITY_CRITICAL;
+    }
+    if (importance >= 3) return PRIORITY_URGENT;
+    return PRIORITY_COMMENTARY;
+  }
+
+  const pending = new Map();
+
+  // —— RadioAudioBus: one player, priority queue, preemption ——
+  let busPump = Promise.resolve();
+  let busQueue = [];
+  let busSeq = 0;
+  let activePlayer = null;
+  let activeFinish = null;
+  let activePriority = 0;
+  let activeAbort = null;
+  let activeOwnerWatch = null;
+
+  function stopActivePlayback(outcome) {
+    if (activeOwnerWatch) {
+      clearInterval(activeOwnerWatch);
+      activeOwnerWatch = null;
+    }
+    if (activePlayer) {
+      try {
+        activePlayer.pause();
+      } catch (_err) { /* already stopped */ }
+      activePlayer = null;
+    }
+    if (activeFinish) {
+      const finish = activeFinish;
+      activeFinish = null;
+      finish(outcome || "interrupted");
+    }
+    if (activeAbort) {
+      try {
+        activeAbort.abort();
+      } catch (_err) { /* already aborted */ }
+      activeAbort = null;
+    }
+    activePriority = 0;
+  }
+
+  function dropQueuedBelow(priority) {
+    const keep = [];
+    for (const job of busQueue) {
+      if (job.priority < priority) job.resolve(false);
+      else keep.push(job);
+    }
+    busQueue = keep;
+  }
+
+  function compareJobs(a, b) {
+    if (b.priority !== a.priority) return b.priority - a.priority;
+    return a.seq - b.seq;
+  }
+
+  function enqueueBus(job) {
+    if (job.priority >= PRIORITY_CRITICAL && (activePlayer || activeAbort || activePriority > 0)) {
+      if (activePriority < job.priority) stopActivePlayback("interrupted");
+    }
+    if (job.priority >= PRIORITY_CRITICAL) dropQueuedBelow(job.priority);
+    job.seq = busSeq++;
+    busQueue.push(job);
+    busQueue.sort(compareJobs);
+    busPump = busPump.then(runBus).catch(() => runBus());
+    return job.promise;
+  }
+
+  async function runBus() {
+    while (busQueue.length) {
+      const job = busQueue.shift();
+      activePriority = job.priority;
+      activeAbort = new AbortController();
+      const signal = activeAbort.signal;
+      let result = false;
+      try {
+        result = await job.play(signal);
+      } catch (err) {
+        if (err && err.name === "AbortError") result = false;
+        else result = false;
+      } finally {
+        if (activeAbort) activeAbort = null;
+        if (activeOwnerWatch) {
+          clearInterval(activeOwnerWatch);
+          activeOwnerWatch = null;
         }
-        const check = () => {
-          if (pc.iceGatheringState === "complete") {
-            pc.removeEventListener("icegatheringstatechange", check);
-            resolve();
-          }
-        };
-        pc.addEventListener("icegatheringstatechange", check);
-        setTimeout(resolve, 1500);
-      });
-      const res = await fetch(`${API}/api/race-engineer/realtime/connect`, {
-        method: "POST",
-        headers: { "Content-Type": "application/sdp" },
-        body: pc.localDescription.sdp,
-      });
-      if (!res.ok) {
-        let detail = "Voice radio unavailable. You can still type a question.";
-        try {
-          const err = await res.json();
-          if (err && err.detail) detail = String(err.detail);
-        } catch (_err) { /* keep default */ }
-        setStatus(detail);
-        throw new Error(detail);
+        activePlayer = null;
+        activeFinish = null;
+        activePriority = 0;
       }
-      const answer = await res.text();
-      await pc.setRemoteDescription({ type: "answer", sdp: answer });
-    })();
-    try {
-      await connecting;
-    } finally {
-      connecting = null;
+      job.resolve(result);
     }
   }
 
-  // Browsers only allow sound after a click or key press. The first one anywhere on the page
-  // brings the radio up, so the engineer is heard without having to hold the talk button first.
+  function bindActivePlayer(player, finish) {
+    activePlayer = player;
+    activeFinish = finish;
+  }
+
   let gestureArmed = false;
   function armOnGesture() {
     if (gestureArmed) return;
@@ -238,68 +168,122 @@
       gestureArmed = false;
       document.removeEventListener("pointerdown", go, true);
       document.removeEventListener("keydown", go, true);
-      // The recorded radio needs no connection, only a page that has had a click.
-      // The OpenAI voice (talking to the engineer) connects when the talk button is held.
-      setStatus("Radio on. Hold to talk to the engineer.");
-      // Whatever was said while the page was silent, still inside its time limit, is said now.
+      setStatus("Radio on. Engineer calls play through team radio.");
       Array.from(pending.values()).forEach((m) => speakIfRadio(m));
     };
     document.addEventListener("pointerdown", go, true);
     document.addEventListener("keydown", go, true);
   }
 
-  function bindPtt(button) {
-    if (!button) return;
-    button.addEventListener("click", (event) => {
-      event.preventDefault();
-      setStatus("Hold the steering-wheel radio button. The question and the reply show up here.");
-    });
+  const MIC_LABELS = {
+    closed: "Wheel radio — talkback idle",
+    recording: "Wheel radio — you are transmitting",
+    processing: "Wheel radio — processing",
+    responding: "Wheel radio — engineer replying",
+  };
+
+  function formatMicState(state) {
+    const key = String(state || "closed").toLowerCase();
+    return MIC_LABELS[key] || `Wheel radio — ${key}`;
   }
 
-  async function askText(text) {
-    const res = await fetch(`${API}/api/race-engineer/ask`, {
+  async function refreshLiveTalkback() {
+    if (!pttButton) return;
+    try {
+      const res = await fetch(`${API}/api/race-engineer/live-status`);
+      if (!res.ok) return;
+      const data = await res.json();
+      const mic = data && data.mic_state;
+      pttButton.textContent = formatMicState(mic);
+      pttButton.setAttribute("aria-label", formatMicState(mic));
+      if (mic === "recording") pttButton.classList.add("ptt-live");
+      else pttButton.classList.remove("ptt-live");
+    } catch (_err) { /* backend offline */ }
+  }
+
+  async function submitTalk(text) {
+    const trimmed = String(text || "").trim();
+    if (!trimmed) throw new Error("empty");
+    const res = await fetch(`${API}/api/race-engineer/talk`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: text }),
+      body: JSON.stringify({ text: trimmed }),
     });
     if (!res.ok) throw new Error(String(res.status));
     const data = await res.json();
-    if (data.engineer && data.speak !== false) sayVerbatim(data.engineer);
+    setStatus("Question sent. The reply plays on team radio when it arrives.");
     return data;
   }
 
-  function ageSeconds(message) {
-    const raw = String(message.emitted_utc || "").replace(" UTC", "Z").replace(" ", "T");
-    const t = Date.parse(raw);
-    return Number.isFinite(t) ? (Date.now() - t) / 1000 : 0;
+  function bindPtt(button, opts) {
+    if (!button) return;
+    pttButton = button;
+    pttGetText = opts && typeof opts.getText === "function" ? opts.getText : null;
+    button.title = "Desktop talkback uses Right Ctrl or the wheel. Hold here to send a typed question.";
+    void refreshLiveTalkback();
+    if (liveStatusTimer) clearInterval(liveStatusTimer);
+    liveStatusTimer = setInterval(refreshLiveTalkback, 2000);
+
+    const onDown = (event) => {
+      event.preventDefault();
+      pttHolding = true;
+      button.classList.add("ptt-hold");
+    };
+    const onUp = async (event) => {
+      event.preventDefault();
+      if (!pttHolding) return;
+      pttHolding = false;
+      button.classList.remove("ptt-hold");
+      const typed = pttGetText ? pttGetText() : "";
+      if (!typed) {
+        setStatus("Hold Wheel radio while desktop talkback is live, or type a question and hold to send.");
+        return;
+      }
+      try {
+        await submitTalk(typed);
+        if (opts && typeof opts.clearText === "function") opts.clearText();
+      } catch (_err) {
+        setStatus("Could not send the question.");
+      }
+    };
+    button.addEventListener("pointerdown", onDown);
+    button.addEventListener("pointerup", onUp);
+    button.addEventListener("pointerleave", onUp);
+    button.addEventListener("pointercancel", onUp);
+  }
+
+  async function askText(text) {
+    return submitTalk(text);
   }
 
   function speakIfRadio(message) {
-    if (!message || !message.speak) return Promise.resolve(false);
-    // Automatic lap, damage, and track lines never use speechSynthesis or sayVerbatim.
-    if (message.kind !== "lap_radio" && message.kind !== "damage" && message.kind !== "track") {
-      return Promise.resolve(false);
-    }
-    const id = message.event_id || message.emitted_utc || message.text;
+    if (!message || message.speak === false) return Promise.resolve(false);
+    if (!RADIO_KINDS.has(message.kind)) return Promise.resolve(false);
+
+    const id = dedupeId(message);
     if (!id || spoken.has(id)) return Promise.resolve(false);
-    if (ageSeconds(message) > MAX_CALL_AGE_S) {
+
+    if (!hasValidEmittedUtc(message) || ageSeconds(message) > MAX_CALL_AGE_S) {
       spoken.add(id);
       reportPlayback(message, "skipped");
       return Promise.resolve(false);
     }
-    if (!isOpen() && !userHasClicked()) {
+
+    if (!userHasClicked()) {
       setStatus("Click anywhere on the page to hear the engineer.");
       pending.set(id, message);
       armOnGesture();
       return Promise.resolve(false);
     }
     pending.delete(id);
-    // Mark the id before the claim request. A poll that returns the same feed
-    // row again must not start a second player while this one is in flight.
     spoken.add(id);
-    const action = String(message.action || "").toUpperCase();
-    const urgent = Number(message.importance) >= 5 || action === "BOX" || message.kind === "damage" || message.kind === "track";
-    const priority = urgent ? 40 : 15;
+
+    const priority = linePriority(message);
+    if (priority >= PRIORITY_CRITICAL) {
+      if (activePriority > 0 && activePriority < priority) stopActivePlayback("interrupted");
+      dropQueuedBelow(priority);
+    }
+
     return claimEvent(message).then((ticket) => {
       if (!ticket || ticket.granted !== true) {
         reportPlayback(message, "skipped");
@@ -311,15 +295,15 @@
           return false;
         }
         const clips = Array.isArray(message.clips) ? message.clips : [];
-        // Recorded clips, or the configured engineer voice for a dynamic line.
-        // A missing clip goes through speakLocal, which refuses the OS voice.
         const play = clips.length
           ? playRecorded(clips, message, priority)
           : (message.dynamic ? playDynamic(message, priority) : Promise.resolve(speakLocal(message.text)));
         return play.then((ok) => {
           if (ok !== true && ok !== "played") {
             reportPlayback(message, "failed");
-            setStatus("Engineer audio failed. The line is in Team Radio.");
+            if (ok !== false) {
+              setStatus("Engineer audio failed. The line is in Team Radio.");
+            }
           }
           return ok;
         });
@@ -336,8 +320,6 @@
     }).catch(() => {});
   }
 
-  // Fail closed. A failed response or a network error used to resolve
-  // {granted: true}, so this page played a line the backend was also playing.
   function claimEvent(message) {
     const eventId = message.event_id || message.emitted_utc || message.text;
     if (!eventId) return Promise.resolve({ granted: false });
@@ -354,10 +336,13 @@
         action: message.action,
         text: message.text,
       }),
-    }).then((res) => {
-      if (!res || !res.ok) return { granted: false };
-      return res.json();
-    }).then((data) => (data && data.granted === true ? data : { granted: false })).catch(() => ({ granted: false }));
+    })
+      .then((res) => {
+        if (!res || !res.ok) return { granted: false };
+        return res.json();
+      })
+      .then((data) => (data && data.granted === true ? data : { granted: false }))
+      .catch(() => ({ granted: false }));
   }
 
   function revalidate(message) {
@@ -366,7 +351,9 @@
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ event_id: message.event_id }),
-    }).then((res) => (res.ok ? res.json() : { play: true })).catch(() => ({ play: true }));
+    })
+      .then((res) => (res.ok ? res.json() : { play: true }))
+      .catch(() => ({ play: true }));
   }
 
   function releaseSpeaker(claim) {
@@ -375,7 +362,9 @@
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ owner: "browser", generation: claim.generation }),
-    }).then(() => {}).catch(() => {});
+    })
+      .then(() => {})
+      .catch(() => {});
   }
 
   function rememberRelease(claim) {
@@ -386,8 +375,6 @@
     };
   }
 
-  // Error, abort, and a rejected play() must all settle. A promise that stays
-  // pending would hold audioChain, and every later line would wait forever.
   function playAudio(player) {
     let finish = () => {};
     const done = new Promise((resolve) => {
@@ -412,70 +399,6 @@
     return { done: done, finish: finish };
   }
 
-  function playDynamic(message, priority) {
-    const job = audioChain.then(async () => {
-      const claim = await claimSpeaker(priority || 15, 20);
-      if (!claim) return "denied";
-      let url = "";
-      const release = rememberRelease(claim);
-      try {
-        const res = await fetch(`${API}/api/radio/speak`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text: message.text || "", event_id: message.event_id }),
-        });
-        if (!res.ok) return "failed";
-        url = URL.createObjectURL(await res.blob());
-        const player = new Audio(url);
-        reportPlayback(message, "playing");
-        const playback = playAudio(player);
-        const finished = await playback.done;
-        reportPlayback(message, finished === "played" ? "played" : "failed");
-        return finished === "played";
-      } catch (_err) {
-        return "failed";
-      } finally {
-        if (url) {
-          try { URL.revokeObjectURL(url); } catch (_err) { /* already revoked */ }
-        }
-        await release();
-      }
-    }).catch(() => false);
-    audioChain = job;
-    return job;
-  }
-
-  function speakClaimed(line, priority) {
-    return claimSpeaker(priority, 12).then((claim) => {
-      if (!claim) return false;
-      // sayVerbatim is the realtime session, used only when the driver asked.
-      // If it cannot take the line, the speaker claim must not stay held.
-      if (!sayVerbatim(line)) {
-        releaseSpeaker(claim);
-        return false;
-      }
-      if (!claim.generation) return true;
-      const watch = setInterval(async () => {
-        try {
-          const owner = await fetch(`${API}/api/radio/owner`);
-          const data = owner.ok ? await owner.json() : {};
-          if (data.generation && data.generation !== claim.generation) {
-            clearInterval(watch);
-            releaseSpeaker(claim);
-          }
-        } catch (_err) { /* the claim expires on its own */ }
-      }, 200);
-      setTimeout(() => {
-        clearInterval(watch);
-        releaseSpeaker(claim);
-      }, 12000);
-      return true;
-    });
-  }
-
-  // Recorded radio (ElevenLabs-Radio): the backend assembles the lines into one WAV, no API key.
-  // Transmissions play one after the other, never over each other.
-  let audioChain = Promise.resolve();
   async function claimSpeaker(priority, seconds) {
     try {
       const res = await fetch(`${API}/api/radio/claim`, {
@@ -483,7 +406,7 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ owner: "browser", priority: priority, seconds: seconds }),
       });
-      if (!res.ok) return res.status === 404 ? { granted: true, generation: null } : null;
+      if (!res.ok) return null;
       const data = await res.json();
       return data && data.granted ? data : null;
     } catch (_err) {
@@ -491,87 +414,165 @@
     }
   }
 
-  function playRecorded(clips, message, priority) {
-    const job = audioChain.then(async () => {
-      const claim = await claimSpeaker(priority || 15, 30);
-      if (!claim) {
-        if (message && message.event_id) {
-          fetch(`${API}/api/radio/playback`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ event_id: message.event_id, playback: "skipped" }),
-          }).catch(() => {});
-        }
-        return "denied";
-      }
-      let watch = null;
-      let url = "";
-      const release = rememberRelease(claim);
+  function watchOwner(claim, player, playback) {
+    if (!claim || !claim.generation) return;
+    activeOwnerWatch = setInterval(async () => {
       try {
-        const res = await fetch(`${API}/api/radio/render`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ plan: clips }),
-        });
-        // A failed render used to return here and leave the speaker claim held,
-        // so the next equal-priority line was denied. finally releases it.
-        if (!res.ok) return false;
-        url = URL.createObjectURL(await res.blob());
-        const player = new Audio(url);
-        if (message && message.event_id) {
-          fetch(`${API}/api/radio/playback`, {
+        const owner = await fetch(`${API}/api/radio/owner`);
+        const data = owner.ok ? await owner.json() : {};
+        if (data.generation && data.generation !== claim.generation) {
+          clearInterval(activeOwnerWatch);
+          activeOwnerWatch = null;
+          try {
+            player.pause();
+          } catch (_err) { /* already stopped */ }
+          playback.finish("interrupted");
+        }
+      } catch (_err) { /* keep playing until the clip ends */ }
+    }, 200);
+  }
+
+  function playDynamic(message, priority) {
+    let resolveJob;
+    const promise = new Promise((resolve) => {
+      resolveJob = resolve;
+    });
+    const job = {
+      priority: priority || PRIORITY_COMMENTARY,
+      promise: promise,
+      resolve: resolveJob,
+      play: async (signal) => {
+        const claim = await claimSpeaker(priority || PRIORITY_COMMENTARY, 20);
+        if (!claim) return "denied";
+        let url = "";
+        const release = rememberRelease(claim);
+        try {
+          const res = await fetch(`${API}/api/radio/speak`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ event_id: message.event_id, playback: "playing" }),
-          }).catch(() => {});
-        }
-        const playback = playAudio(player);
-        if (claim.generation) {
-          watch = setInterval(async () => {
+            body: JSON.stringify({ text: message.text || "", event_id: message.event_id }),
+            signal: signal,
+          });
+          if (signal.aborted) return false;
+          if (!res.ok) return "failed";
+          url = URL.createObjectURL(await res.blob());
+          const player = new Audio(url);
+          reportPlayback(message, "playing");
+          const playback = playAudio(player);
+          bindActivePlayer(player, playback.finish);
+          watchOwner(claim, player, playback);
+          const finished = await playback.done;
+          if (signal.aborted || finished === "interrupted") return false;
+          reportPlayback(message, finished === "played" ? "played" : "failed");
+          return finished === "played";
+        } catch (err) {
+          if (err && err.name === "AbortError") return false;
+          return "failed";
+        } finally {
+          if (activeOwnerWatch) {
+            clearInterval(activeOwnerWatch);
+            activeOwnerWatch = null;
+          }
+          if (url) {
             try {
-              const owner = await fetch(`${API}/api/radio/owner`);
-              const data = owner.ok ? await owner.json() : {};
-              if (data.generation && data.generation !== claim.generation) {
-                try { player.pause(); } catch (_err) { /* already stopped */ }
-                playback.finish("interrupted");
-              }
-            } catch (_err) { /* keep playing until the clip ends */ }
-          }, 200);
+              URL.revokeObjectURL(url);
+            } catch (_err) { /* already revoked */ }
+          }
+          await release();
         }
-        const finished = await playback.done;
-        if (message && message.event_id) {
-          fetch(`${API}/api/radio/playback`, {
+      },
+    };
+    return enqueueBus(job);
+  }
+
+  function playRecorded(clips, message, priority) {
+    let resolveJob;
+    const promise = new Promise((resolve) => {
+      resolveJob = resolve;
+    });
+    const job = {
+      priority: priority || PRIORITY_COMMENTARY,
+      promise: promise,
+      resolve: resolveJob,
+      play: async (signal) => {
+        const claim = await claimSpeaker(priority || PRIORITY_COMMENTARY, 30);
+        if (!claim) {
+          if (message && message.event_id) {
+            fetch(`${API}/api/radio/playback`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ event_id: message.event_id, playback: "skipped" }),
+            }).catch(() => {});
+          }
+          return "denied";
+        }
+        let url = "";
+        const release = rememberRelease(claim);
+        try {
+          const res = await fetch(`${API}/api/radio/render`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ event_id: message.event_id, playback: finished }),
-          }).catch(() => {});
+            body: JSON.stringify({ plan: clips }),
+            signal: signal,
+          });
+          if (signal.aborted) return false;
+          if (!res.ok) return false;
+          url = URL.createObjectURL(await res.blob());
+          const player = new Audio(url);
+          if (message && message.event_id) {
+            fetch(`${API}/api/radio/playback`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ event_id: message.event_id, playback: "playing" }),
+            }).catch(() => {});
+          }
+          const playback = playAudio(player);
+          bindActivePlayer(player, playback.finish);
+          watchOwner(claim, player, playback);
+          const finished = await playback.done;
+          if (signal.aborted || finished === "interrupted") return false;
+          if (message && message.event_id) {
+            fetch(`${API}/api/radio/playback`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ event_id: message.event_id, playback: finished }),
+            }).catch(() => {});
+          }
+          return finished === "played";
+        } catch (err) {
+          if (err && err.name === "AbortError") return false;
+          return false;
+        } finally {
+          if (activeOwnerWatch) {
+            clearInterval(activeOwnerWatch);
+            activeOwnerWatch = null;
+          }
+          if (url) {
+            try {
+              URL.revokeObjectURL(url);
+            } catch (_err) { /* already revoked */ }
+          }
+          await release();
         }
-        return finished === "played";
-      } catch (_err) {
-        return false;
-      } finally {
-        if (watch) clearInterval(watch);
-        if (url) {
-          try { URL.revokeObjectURL(url); } catch (_err) { /* already revoked */ }
-        }
-        await release();
-      }
-    }).catch(() => false);
-    audioChain = job;
-    return job;
+      },
+    };
+    return enqueueBus(job);
   }
 
   window.RaceRadio = {
     bindPtt: bindPtt,
     askText: askText,
+    submitTalk: submitTalk,
     speakIfRadio: speakIfRadio,
-    enable: () => ensureSession(),
-    isOn: isOpen,
-    setStatusHandler: (fn) => { statusFn = fn; if (lastStatus) fn(lastStatus); },
-    setCardHandler: (fn) => { cardFn = fn; },
+    setStatusHandler: (fn) => {
+      statusFn = fn;
+      if (lastStatus) fn(lastStatus);
+    },
+    setCardHandler: (fn) => {
+      cardFn = fn;
+    },
   };
 
-  // Ready for the first click as soon as the page loads.
   armOnGesture();
   setStatus("Radio off: click anywhere on the page to hear the engineer.");
 })();

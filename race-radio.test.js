@@ -12,11 +12,14 @@ function freshState(overrides) {
     eventClaim: "grant",
     render: "ok",
     speak: "ok",
+    claim: "grant",
     audioMode: "end",
     revalidate: "play",
     osSpeaks: 0,
     audios: 0,
     ownerGeneration: null,
+    holdingAudio: null,
+    rtcConstructs: 0,
   }, overrides);
 }
 
@@ -25,10 +28,18 @@ function line(id, extra) {
     speak: true,
     kind: "lap_radio",
     event_id: id,
+    emitted_utc: new Date().toISOString(),
     text: "Box this lap. Box, box.",
     action: "BOX",
     clips: [{ message: "PIT_002" }],
   }, extra);
+}
+
+function releaseHeld(state) {
+  if (state.holdingAudio && typeof state.holdingAudio.onended === "function") {
+    state.holdingAudio.onended();
+    state.holdingAudio = null;
+  }
 }
 
 function endpoint(url) {
@@ -60,6 +71,10 @@ function loadRadio(state) {
     play() {
       const mode = state.audioMode;
       if (mode === "play-reject") return Promise.reject(new Error("play failed"));
+      if (mode === "hold") {
+        state.holdingAudio = this;
+        return Promise.resolve();
+      }
       queueMicrotask(() => {
         if (mode === "error") {
           if (typeof this.onerror === "function") this.onerror(new Error("media"));
@@ -98,6 +113,7 @@ function loadRadio(state) {
       return { ok: true, json: async () => ({ play: true }) };
     }
     if (name === "claim") {
+      if (state.claim === "404") return { ok: false, status: 404 };
       generation += 1;
       const gen = "gen-" + generation;
       state.ownerGeneration = gen;
@@ -118,7 +134,19 @@ function loadRadio(state) {
     if (name === "owner") {
       return { ok: true, json: async () => ({ owner: "browser", generation: state.ownerGeneration }) };
     }
+    if (path.includes("live-status")) {
+      return { ok: true, json: async () => ({ mic_state: "closed" }) };
+    }
+    if (path.includes("talk")) {
+      return { ok: true, json: async () => ({ ok: true }) };
+    }
     return { ok: false, status: 404 };
+  }
+
+  class FakeRTC {
+    constructor() {
+      state.rtcConstructs += 1;
+    }
   }
 
   const windowObj = { speechSynthesis: speech };
@@ -131,6 +159,7 @@ function loadRadio(state) {
     },
     navigator: { userActivation: { hasBeenActive: true } },
     fetch: fetchImpl,
+    RTCPeerConnection: FakeRTC,
     Audio: FakeAudio,
     URL: {
       createObjectURL() { return "blob:radio-test"; },
@@ -142,6 +171,7 @@ function loadRadio(state) {
     setInterval,
     clearInterval,
     queueMicrotask,
+    AbortController: globalThis.AbortController,
   };
   createContext(sandbox);
   runInContext(source, sandbox, { filename: "race-radio.js" });
@@ -375,7 +405,7 @@ function stripComments(code) {
 test("the OS voice guard stays on the automatic path", () => {
   assert.match(
     source,
-    /Automatic lap, damage, and track lines never use speechSynthesis or sayVerbatim\./,
+    /Automatic lap, damage, track, and talkback lines never use speechSynthesis\./,
   );
   const local = stripComments(functionBody("speakLocal")).replace(/\s+/g, " ").trim();
   assert.equal(local, "return false;");
@@ -383,6 +413,69 @@ test("the OS voice guard stays on the automatic path", () => {
     .map((name) => stripComments(functionBody(name)))
     .join("\n");
   assert.equal(automatic.includes("speechSynthesis"), false);
-  assert.equal(automatic.includes("sayVerbatim"), false);
+  assert.equal(automatic.includes("RTCPeerConnection"), false);
   assert.equal(functionBody("speakIfRadio").includes("speakLocal"), true);
+});
+
+test("speaker claim 404 does not play", async () => {
+  const { radio, calls, state } = loadRadio(freshState({ claim: "404" }));
+  assertNotPlayed(await radio.speakIfRadio(line("evt-claim-404")));
+  assert.equal(count(calls, "claim"), 1);
+  assert.equal(count(calls, "render"), 0);
+  assert.equal(state.audios, 0);
+});
+
+test("rows without a valid timestamp are not spoken", async () => {
+  const { radio, calls, state } = loadRadio(freshState());
+  const stale = line("evt-stale", { emitted_utc: "not-a-date" });
+  assert.equal(await radio.speakIfRadio(stale), false);
+  assert.equal(count(calls, "event"), 0);
+  assert.equal(state.audios, 0);
+  const missing = line("evt-missing-ts");
+  delete missing.emitted_utc;
+  assert.equal(await radio.speakIfRadio(missing), false);
+  assert.equal(count(calls, "event"), 0);
+});
+
+test("critical preempts talkback mid-play and plays once", { timeout: 3000 }, async () => {
+  const state = freshState({ audioMode: "hold" });
+  const { radio, calls } = loadRadio(state);
+  const talkback = line("tb-preempt", {
+    kind: "talkback",
+    clips: [{ message: "TALK_001" }],
+    text: "Stay out one more lap.",
+    action: "",
+    importance: 0,
+  });
+  const slow = radio.speakIfRadio(talkback);
+  for (let i = 0; i < 80 && state.audios < 1; i += 1) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  assert.equal(state.audios, 1);
+  const critical = line("crit-preempt", { event_id: "crit-preempt", action: "BOX" });
+  const fast = radio.speakIfRadio(critical);
+  state.audioMode = "end";
+  releaseHeld(state);
+  assert.equal(await fast, true);
+  assert.equal(await slow, false);
+  assert.equal(count(calls, "speak"), 0);
+  assert.equal(count(calls, "render"), 2);
+  assert.equal(await radio.speakIfRadio(talkback), false);
+  assert.equal(count(calls, "render"), 2);
+  assert.equal(count(calls, "event"), 2);
+});
+
+test("duplicate event_id in the feed is dropped", { timeout: 3000 }, async () => {
+  const { radio, calls } = loadRadio(freshState());
+  const message = line("evt-dedupe");
+  assert.equal(await radio.speakIfRadio(message), true);
+  assert.equal(await radio.speakIfRadio(message), false);
+  assert.equal(count(calls, "event"), 1);
+});
+
+test("live radio does not create WebRTC", () => {
+  const state = freshState();
+  loadRadio(state);
+  assert.equal(state.rtcConstructs, 0);
+  assert.equal(source.includes("RTCPeerConnection"), false);
 });
