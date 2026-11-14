@@ -6,10 +6,12 @@
   const PRIORITY_URGENT = 30;
   const PRIORITY_TALKBACK = 20;
   const PRIORITY_COMMENTARY = 15;
-  const RADIO_KINDS = new Set(["lap_radio", "damage", "track", "talkback"]);
+  const RADIO_KINDS = new Set(["lap_radio", "damage", "track", "talkback", "talkback_ack"]);
   const SPOKEN_STORAGE_KEY = "raceRadioSpokenEventIds";
 
   const spoken = new Set();
+  const talkbackAnswersStarted = new Set();
+  let activeRadioEventId = null;
 
   function loadSpokenFromSession() {
     try {
@@ -76,6 +78,26 @@
     return computed;
   }
 
+  function linkedAnswerEventId(message) {
+    const ctx = message && message.context;
+    if (!ctx || !ctx.answer_event_id) return "";
+    return String(ctx.answer_event_id);
+  }
+
+  function talkbackAnswerHasStarted(answerEventId) {
+    if (!answerEventId) return false;
+    if (spoken.has(answerEventId) || talkbackAnswersStarted.has(answerEventId)) return true;
+    if (pending.has(answerEventId)) return true;
+    if (activeRadioEventId === answerEventId && (activePlayer || activeAbort)) return true;
+    return false;
+  }
+
+  function shouldDropTalkbackAck(message) {
+    if (!message || message.kind !== "talkback_ack") return false;
+    const answerId = linkedAnswerEventId(message);
+    return talkbackAnswerHasStarted(answerId);
+  }
+
   loadSpokenFromSession();
   let statusFn = null;
   let cardFn = null;
@@ -123,7 +145,7 @@
   }
 
   function linePriority(message) {
-    if (message.kind === "talkback") return PRIORITY_TALKBACK;
+    if (message.kind === "talkback" || message.kind === "talkback_ack") return PRIORITY_TALKBACK;
     const action = String(message.action || "").toUpperCase();
     const kind = message.kind;
     const importance = Number(message.importance) || 0;
@@ -169,6 +191,7 @@
       activeAbort = null;
     }
     activePriority = 0;
+    activeRadioEventId = null;
   }
 
   function dropQueuedBelow(priority) {
@@ -331,6 +354,10 @@
       return Promise.resolve(false);
     }
     if (!isPlayableKind(message)) return Promise.resolve(false);
+    if (shouldDropTalkbackAck(message)) {
+      rememberNoReplay(message);
+      return Promise.resolve(false);
+    }
 
     const id = dedupeId(message);
     if (!id || alreadyHandled(message)) return Promise.resolve(false);
@@ -349,6 +376,9 @@
     }
     pending.delete(id);
     rememberNoReplay(message);
+    if (message.kind === "talkback" && message.event_id) {
+      talkbackAnswersStarted.add(String(message.event_id));
+    }
 
     const priority = resolvePriority(message);
     if (priority >= PRIORITY_CRITICAL) {
@@ -519,7 +549,9 @@
         if (!claim) return "denied";
         let url = "";
         const release = rememberRelease(claim);
+        const radioEventId = message && message.event_id ? String(message.event_id) : "";
         try {
+          if (radioEventId) activeRadioEventId = radioEventId;
           const res = await fetch(`${API}/api/radio/speak`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -547,6 +579,7 @@
           if (err && err.name === "AbortError") return false;
           return "failed";
         } finally {
+          if (activeRadioEventId === radioEventId) activeRadioEventId = null;
           if (activeOwnerWatch) {
             clearInterval(activeOwnerWatch);
             activeOwnerWatch = null;
@@ -586,7 +619,9 @@
         }
         let url = "";
         const release = rememberRelease(claim);
+        const radioEventId = message && message.event_id ? String(message.event_id) : "";
         try {
+          if (radioEventId) activeRadioEventId = radioEventId;
           const res = await fetch(`${API}/api/radio/render`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -621,6 +656,7 @@
           if (err && err.name === "AbortError") return false;
           return false;
         } finally {
+          if (activeRadioEventId === radioEventId) activeRadioEventId = null;
           if (activeOwnerWatch) {
             clearInterval(activeOwnerWatch);
             activeOwnerWatch = null;

@@ -532,6 +532,77 @@ test("unknown kind with priority at least 30 is playable", async () => {
   assert.equal(state.audios, 1);
 });
 
+function talkbackAnswer(eventId, extra) {
+  return line(eventId, Object.assign({
+    kind: "talkback",
+    dynamic: true,
+    clips: [],
+    action: "",
+    importance: 0,
+    text: "Copy that.",
+  }, extra));
+}
+
+function talkbackAck(eventId, answerEventId, extra) {
+  return line(eventId, Object.assign({
+    kind: "talkback_ack",
+    action: "",
+    importance: 0,
+    clips: [{ message: "PHASE9_ACK_001" }],
+    context: { answer_event_id: answerEventId },
+  }, extra));
+}
+
+test("talkback ack plays before its answer", { timeout: 3000 }, async () => {
+  const { radio, calls, state } = loadRadio(freshState());
+  const answerId = "ans-order";
+  const pAck = radio.speakIfRadio(talkbackAck("ack-order", answerId));
+  const pAnswer = radio.speakIfRadio(talkbackAnswer(answerId));
+  assert.equal(await pAck, true);
+  assert.equal(await pAnswer, true);
+  assert.equal(state.audios, 2);
+  assert.equal(count(calls, "render"), 1);
+  assert.equal(count(calls, "speak"), 1);
+});
+
+test("talkback ack is skipped when the answer already started", { timeout: 3000 }, async () => {
+  const { radio, calls, state } = loadRadio(freshState());
+  const answerId = "ans-first";
+  assert.equal(await radio.speakIfRadio(talkbackAnswer(answerId)), true);
+  assert.equal(await radio.speakIfRadio(talkbackAck("ack-late", answerId)), false);
+  assert.equal(count(calls, "render"), 0);
+  assert.equal(count(calls, "speak"), 1);
+  assert.equal(state.audios, 1);
+});
+
+test("critical radio cuts a playing talkback ack", { timeout: 3000 }, async () => {
+  const state = freshState({ audioMode: "hold" });
+  const { radio, calls } = loadRadio(state);
+  const slow = radio.speakIfRadio(talkbackAck("ack-cut", "ans-cut"));
+  for (let i = 0; i < 80 && state.audios < 1; i += 1) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  assert.equal(state.audios, 1);
+  const fast = radio.speakIfRadio(line("crit-over-ack", { event_id: "crit-over-ack", action: "BOX" }));
+  state.audioMode = "end";
+  releaseHeld(state);
+  assert.equal(await fast, true);
+  assert.equal(await slow, false);
+  assert.equal(count(calls, "render"), 2);
+});
+
+test("talkback ack is not replayed after reload", async () => {
+  const storage = memoryStorage();
+  const ack = talkbackAck("ack-reload", "ans-reload");
+  const first = loadRadio(freshState(), { storage });
+  assert.equal(await first.radio.speakIfRadio(ack), true);
+  const second = loadRadio(freshState(), { storage });
+  assert.equal(await second.radio.speakIfRadio(ack), false);
+  assert.equal(count(second.calls, "event"), 0);
+  const stored = JSON.parse(storage.getItem("raceRadioSpokenEventIds") || "[]");
+  assert.ok(stored.includes("ack-reload"));
+});
+
 test("speak request carries kind and priority", async () => {
   const { radio, calls } = loadRadio(freshState());
   await radio.speakIfRadio(line("evt-speak-meta", {
