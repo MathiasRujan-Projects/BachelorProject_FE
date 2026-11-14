@@ -875,32 +875,34 @@ if (window.RaceRadio) {
   RaceRadio.setStatusHandler((text) => {
     if (radioStatus) radioStatus.textContent = text;
   });
-  RaceRadio.bindPtt($("radioPtt"));
+  const radioAskInput = $("radioAsk");
+  RaceRadio.bindPtt($("radioPtt"), {
+    getText: () => (radioAskInput && radioAskInput.value ? radioAskInput.value.trim() : ""),
+    clearText: () => {
+      if (radioAskInput) radioAskInput.value = "";
+    },
+  });
   const askForm = $("radioAskForm");
   if (askForm) {
     askForm.addEventListener("submit", async (event) => {
       event.preventDefault();
-      const input = $("radioAsk");
-      const text = (input.value || "").trim();
+      const text = (radioAskInput && radioAskInput.value ? radioAskInput.value : "").trim();
       if (!text || askForm.dataset.busy === "1") return;
       askForm.dataset.busy = "1";
-      input.value = "";
-      if (radioStatus) radioStatus.textContent = "Asking...";
+      radioAskInput.value = "";
+      if (radioStatus) radioStatus.textContent = "Sending...";
       try {
-        const data = await RaceRadio.askText(text);
+        await RaceRadio.submitTalk(text);
         pushRadio({
-          id: data.event_id ? `live-${data.event_id}` : `live-${data.emitted_utc || Date.now()}`,
+          id: `live-ask-${Date.now()}`,
           driver: currentPlayer.name,
           team: currentPlayer.team,
           action: "",
-          playback: data.playback || "",
-          lapTxt: data.lap != null ? `LAP ${data.lap}` : "RADIO",
-          lines: [
-            { who: "driver", text: text },
-            { who: "engineer", text: data.engineer || "" },
-          ],
+          playback: "",
+          lapTxt: "RADIO",
+          lines: [{ who: "driver", text: text }],
         });
-        if (radioStatus) radioStatus.textContent = "Answered";
+        if (radioStatus) radioStatus.textContent = "Sent — reply plays on team radio when ready.";
       } catch (_err) {
         if (radioStatus) radioStatus.textContent = "Could not reach the engineer";
       } finally {
@@ -1099,8 +1101,9 @@ function noteTestLap(row) {
     RaceRadio.speakIfRadio({
       speak: true,
       kind: "lap_radio",
+      event_id: `test-lap-${row.lap}`,
       text: row.radio_line,
-      emitted_utc: `test-${row.lap}`,
+      emitted_utc: new Date().toISOString(),
     });
   }
 }
