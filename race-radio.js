@@ -7,8 +7,76 @@
   const PRIORITY_TALKBACK = 20;
   const PRIORITY_COMMENTARY = 15;
   const RADIO_KINDS = new Set(["lap_radio", "damage", "track", "talkback"]);
+  const SPOKEN_STORAGE_KEY = "raceRadioSpokenEventIds";
 
   const spoken = new Set();
+
+  function loadSpokenFromSession() {
+    try {
+      if (typeof sessionStorage === "undefined") return;
+      const raw = sessionStorage.getItem(SPOKEN_STORAGE_KEY);
+      if (!raw) return;
+      const ids = JSON.parse(raw);
+      if (!Array.isArray(ids)) return;
+      ids.forEach((id) => spoken.add(String(id)));
+    } catch (_err) { /* private mode or corrupt */ }
+  }
+
+  function persistSpokenEventId(eventId) {
+    if (!eventId) return;
+    const id = String(eventId);
+    spoken.add(id);
+    try {
+      if (typeof sessionStorage === "undefined") return;
+      const raw = sessionStorage.getItem(SPOKEN_STORAGE_KEY);
+      let ids = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(ids)) ids = [];
+      if (!ids.includes(id)) {
+        ids.push(id);
+        sessionStorage.setItem(SPOKEN_STORAGE_KEY, JSON.stringify(ids));
+      }
+    } catch (_err) { /* private mode */ }
+  }
+
+  function rememberNoReplay(message) {
+    if (message && message.event_id) persistSpokenEventId(message.event_id);
+    else {
+      const id = dedupeId(message);
+      if (id) spoken.add(id);
+    }
+  }
+
+  function alreadyHandled(message) {
+    if (message && message.event_id && spoken.has(String(message.event_id))) return true;
+    const id = dedupeId(message);
+    return !!(id && spoken.has(id));
+  }
+
+  function feedPlaybackBlocked(message) {
+    const state = String((message && message.playback) || "").toLowerCase();
+    return state === "interrupted";
+  }
+
+  function isPlayableKind(message) {
+    if (RADIO_KINDS.has(message.kind)) return true;
+    const explicit = Number(message.priority);
+    const computed = linePriority(message);
+    const effective = Number.isFinite(explicit) ? Math.max(computed, explicit) : computed;
+    if (effective >= PRIORITY_URGENT) {
+      console.log("[RaceRadio] urgent unknown kind:", message.kind, "priority", effective, message.event_id || "");
+      return true;
+    }
+    return false;
+  }
+
+  function resolvePriority(message) {
+    const computed = linePriority(message);
+    const explicit = Number(message.priority);
+    if (Number.isFinite(explicit)) return Math.max(computed, explicit);
+    return computed;
+  }
+
+  loadSpokenFromSession();
   let statusFn = null;
   let cardFn = null;
   let liveStatusTimer = null;
@@ -258,13 +326,17 @@
 
   function speakIfRadio(message) {
     if (!message || message.speak === false) return Promise.resolve(false);
-    if (!RADIO_KINDS.has(message.kind)) return Promise.resolve(false);
+    if (feedPlaybackBlocked(message)) {
+      rememberNoReplay(message);
+      return Promise.resolve(false);
+    }
+    if (!isPlayableKind(message)) return Promise.resolve(false);
 
     const id = dedupeId(message);
-    if (!id || spoken.has(id)) return Promise.resolve(false);
+    if (!id || alreadyHandled(message)) return Promise.resolve(false);
 
     if (!hasValidEmittedUtc(message) || ageSeconds(message) > MAX_CALL_AGE_S) {
-      spoken.add(id);
+      rememberNoReplay(message);
       reportPlayback(message, "skipped");
       return Promise.resolve(false);
     }
@@ -276,9 +348,9 @@
       return Promise.resolve(false);
     }
     pending.delete(id);
-    spoken.add(id);
+    rememberNoReplay(message);
 
-    const priority = linePriority(message);
+    const priority = resolvePriority(message);
     if (priority >= PRIORITY_CRITICAL) {
       if (activePriority > 0 && activePriority < priority) stopActivePlayback("interrupted");
       dropQueuedBelow(priority);
@@ -299,6 +371,7 @@
           ? playRecorded(clips, message, priority)
           : (message.dynamic ? playDynamic(message, priority) : Promise.resolve(speakLocal(message.text)));
         return play.then((ok) => {
+          if (ok === false && message.event_id) persistSpokenEventId(message.event_id);
           if (ok !== true && ok !== "played") {
             reportPlayback(message, "failed");
             if (ok !== false) {
@@ -450,7 +523,12 @@
           const res = await fetch(`${API}/api/radio/speak`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ text: message.text || "", event_id: message.event_id }),
+            body: JSON.stringify({
+              text: message.text || "",
+              event_id: message.event_id,
+              kind: message.kind,
+              priority: priority,
+            }),
             signal: signal,
           });
           if (signal.aborted) return false;

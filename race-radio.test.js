@@ -46,9 +46,24 @@ function endpoint(url) {
   return String(url).split("/").pop();
 }
 
-function loadRadio(state) {
+function memoryStorage() {
+  const bag = {};
+  return {
+    getItem(key) {
+      return Object.prototype.hasOwnProperty.call(bag, key) ? bag[key] : null;
+    },
+    setItem(key, value) {
+      bag[key] = String(value);
+    },
+    bag,
+  };
+}
+
+function loadRadio(state, opts) {
   const calls = [];
+  const logs = [];
   let generation = 0;
+  const storage = (opts && opts.storage) || memoryStorage();
   const speech = {
     speak() {
       state.osSpeaks += 1;
@@ -149,9 +164,11 @@ function loadRadio(state) {
     }
   }
 
-  const windowObj = { speechSynthesis: speech };
+  const windowObj = { speechSynthesis: speech, sessionStorage: storage };
   const sandbox = {
     window: windowObj,
+    sessionStorage: storage,
+    console: { log: (...args) => logs.push(args) },
     document: {
       addEventListener() {},
       removeEventListener() {},
@@ -175,7 +192,7 @@ function loadRadio(state) {
   };
   createContext(sandbox);
   runInContext(source, sandbox, { filename: "race-radio.js" });
-  return { radio: windowObj.RaceRadio, calls, state };
+  return { radio: windowObj.RaceRadio, calls, state, storage, logs };
 }
 
 function names(calls) {
@@ -478,4 +495,56 @@ test("live radio does not create WebRTC", () => {
   loadRadio(state);
   assert.equal(state.rtcConstructs, 0);
   assert.equal(source.includes("RTCPeerConnection"), false);
+});
+
+test("feed playback interrupted is not queued and survives reload", async () => {
+  const storage = memoryStorage();
+  const row = line("evt-interrupted", {
+    kind: "talkback",
+    dynamic: true,
+    clips: [],
+    playback: "interrupted",
+    text: "Already cut.",
+  });
+  const first = loadRadio(freshState(), { storage });
+  assert.equal(await first.radio.speakIfRadio(row), false);
+  assert.equal(first.state.audios, 0);
+  assert.equal(count(first.calls, "event"), 0);
+  const second = loadRadio(freshState(), { storage });
+  assert.equal(await second.radio.speakIfRadio(row), false);
+  assert.equal(count(second.calls, "event"), 0);
+  assert.equal(second.state.audios, 0);
+  const stored = JSON.parse(storage.getItem("raceRadioSpokenEventIds") || "[]");
+  assert.deepEqual(stored, ["evt-interrupted"]);
+});
+
+test("unknown kind with priority at least 30 is playable", async () => {
+  const { radio, calls, logs, state } = loadRadio(freshState());
+  const row = line("evt-unknown-kind", {
+    kind: "safety_alert",
+    importance: 3,
+    action: "",
+    clips: [{ message: "SAFETY_001" }],
+  });
+  assert.equal(await radio.speakIfRadio(row), true);
+  assert.equal(count(calls, "render"), 1);
+  assert.ok(logs.some((entry) => String(entry[0]).includes("urgent unknown kind")));
+  assert.equal(state.audios, 1);
+});
+
+test("speak request carries kind and priority", async () => {
+  const { radio, calls } = loadRadio(freshState());
+  await radio.speakIfRadio(line("evt-speak-meta", {
+    kind: "talkback",
+    dynamic: true,
+    clips: [],
+    text: "Copy.",
+    priority: 20,
+  }));
+  const speak = calls.find((call) => endpoint(call.url) === "speak");
+  assert.ok(speak);
+  assert.equal(speak.body.kind, "talkback");
+  assert.equal(speak.body.priority, 20);
+  assert.equal(speak.body.text, "Copy.");
+  assert.equal(speak.body.event_id, "evt-speak-meta");
 });
