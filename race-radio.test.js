@@ -20,6 +20,8 @@ function freshState(overrides) {
     ownerGeneration: null,
     holdingAudio: null,
     rtcConstructs: 0,
+    audioPlayOrder: [],
+    pendingAudioEventId: null,
   }, overrides);
 }
 
@@ -90,6 +92,12 @@ function loadRadio(state, opts) {
         state.holdingAudio = this;
         return Promise.resolve();
       }
+      if (this._radioEventId) {
+        state.audioPlayOrder.push(String(this._radioEventId));
+      } else if (state.pendingAudioEventId) {
+        state.audioPlayOrder.push(state.pendingAudioEventId);
+        state.pendingAudioEventId = null;
+      }
       queueMicrotask(() => {
         if (mode === "error") {
           if (typeof this.onerror === "function") this.onerror(new Error("media"));
@@ -137,6 +145,12 @@ function loadRadio(state, opts) {
     }
     if (name === "revalidate") {
       if (state.revalidate === "deny") return { ok: true, json: async () => ({ play: false }) };
+      if (state.revalidate === "deny-before-play") {
+        state.revalidateTries = (state.revalidateTries || 0) + 1;
+        if (state.revalidateTries >= 2) {
+          return { ok: true, json: async () => ({ play: false }) };
+        }
+      }
       if (state.revalidate === "http") return { ok: false, status: 503 };
       return { ok: true, json: async () => ({ play: true }) };
     }
@@ -151,17 +165,37 @@ function loadRadio(state, opts) {
     if (name === "render") {
       if (state.render === "throw") throw new Error("render failed");
       if (state.render === "http") return { ok: false, status: 404 };
+      if (state.nextRenderEventId) {
+        state.pendingAudioEventId = state.nextRenderEventId;
+        state.nextRenderEventId = null;
+      }
       return { ok: true, status: 200, blob: async () => ({ byteLength: 8 }) };
     }
     if (name === "speak") {
+      if (body && body.event_id) state.pendingAudioEventId = body.event_id;
       if (state.speak === "throw") throw new Error("speak failed");
+      if (state.speak === "409") return { ok: false, status: 409 };
       if (state.speak === "http") return { ok: false, status: 409 };
       if (state.speak === "503-then-ok") {
         state.speakTries = (state.speakTries || 0) + 1;
         if (state.speakTries < 2) return { ok: false, status: 503 };
       }
       if (state.speak === "slow") {
-        await new Promise((resolve) => setTimeout(resolve, state.speakDelayMs || 40));
+        await new Promise((resolve, reject) => {
+          const delay = state.speakDelayMs || 40;
+          const timer = setTimeout(resolve, delay);
+          if (opts && opts.signal) {
+            if (opts.signal.aborted) {
+              clearTimeout(timer);
+              reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
+              return;
+            }
+            opts.signal.addEventListener("abort", () => {
+              clearTimeout(timer);
+              reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
+            }, { once: true });
+          }
+        });
       }
       return { ok: true, status: 200, blob: async () => ({ byteLength: 8 }) };
     }
@@ -391,16 +425,13 @@ test("a failed dynamic line releases the speakers and the next recorded line pla
   const { radio, calls } = loadRadio(state);
   assertNotPlayed(await radio.speakIfRadio(line("dyn-fail", { clips: [], dynamic: true, text: "Gap two seconds" })));
   const release = calls.filter((call) => endpoint(call.url) === "release");
-  assert.equal(release.length, 1);
-  assert.equal(release[0].body.generation, "gen-1");
+  assert.equal(release.length, 0);
   assert.equal(count(calls, "speak"), 1);
   assert.equal(state.audios, 0);
   state.speak = "ok";
   assert.equal(await radio.speakIfRadio(line("after-dyn")), true);
-  const order = names(calls);
-  const claims = order.map((name, index) => (name === "claim" ? index : -1)).filter((index) => index >= 0);
-  assert.equal(claims.length, 2);
-  assert.ok(order.indexOf("release") < claims[1]);
+  assert.equal(count(calls, "claim"), 1);
+  assert.equal(count(calls, "release"), 1);
   assert.equal(state.osSpeaks, 0);
 });
 
@@ -409,7 +440,7 @@ test("a speak network error releases the speakers", async () => {
   assertNotPlayed(await radio.speakIfRadio(line("dyn-throw", { clips: [], dynamic: true, text: "Pace" })));
   assert.equal(count(calls, "event"), 1);
   assert.equal(count(calls, "speak"), 3);
-  assert.equal(count(calls, "release"), 1);
+  assert.equal(count(calls, "release"), 0);
   assert.equal(state.osSpeaks, 0);
   assert.equal(state.audios, 0);
 });
@@ -655,20 +686,56 @@ test("503 speak retry keeps the first event claim", { timeout: 5000 }, async () 
   assert.equal(skipped.length, 0);
 });
 
-test("ack plays while answer speak is in flight before audio", { timeout: 5000 }, async () => {
+test("ack audio starts before answer while speak is in flight", { timeout: 5000 }, async () => {
   const state = freshState({ speak: "slow", speakDelayMs: 200 });
   const { radio, calls } = loadRadio(state);
-  const answerId = "ans-speak-flight";
+  const answerId = "ans-order";
+  const ackId = "ack-order";
   const answerPromise = radio.speakIfRadio(talkbackAnswer(answerId));
   for (let i = 0; i < 100 && count(calls, "speak") < 1; i += 1) {
     await new Promise((resolve) => setImmediate(resolve));
   }
   assert.equal(count(calls, "speak"), 1);
-  assert.equal(count(calls, "render"), 0);
-  assert.equal(await radio.speakIfRadio(talkbackAck("ack-speak-flight", answerId)), true);
+  state.nextRenderEventId = ackId;
+  const ackPromise = radio.speakIfRadio(talkbackAck(ackId, answerId));
+  assert.equal(await ackPromise, true);
   assert.equal(await answerPromise, true);
-  assert.equal(count(calls, "render"), 1);
+  assert.deepEqual(state.audioPlayOrder, [ackId, answerId]);
   assert.equal(state.audios, 2);
+});
+
+test("prefetched talkback is not played when revalidate fails before audio", { timeout: 5000 }, async () => {
+  const { radio, calls, state } = loadRadio(freshState({ revalidate: "deny-before-play" }));
+  const row = talkbackAnswer("ans-stale-prefetch");
+  assert.equal(await radio.speakIfRadio(row), false);
+  assert.equal(count(calls, "speak"), 1);
+  assert.equal(state.audios, 0);
+  const secondRevalidate = calls.filter((call) => endpoint(call.url) === "revalidate");
+  assert.equal(secondRevalidate.length, 2);
+});
+
+test("critical preempts answer synthesis and still plays", { timeout: 5000 }, async () => {
+  const state = freshState({ speak: "slow", speakDelayMs: 300 });
+  const { radio, calls } = loadRadio(state);
+  const answerId = "ans-critical-synth";
+  const slow = radio.speakIfRadio(talkbackAnswer(answerId));
+  for (let i = 0; i < 60 && count(calls, "speak") < 1; i += 1) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  const fast = radio.speakIfRadio(line("crit-during-synth", { event_id: "crit-during-synth", action: "BOX" }));
+  assert.equal(await fast, true);
+  assertNotPlayed(await slow);
+  assert.equal(count(calls, "render"), 1);
+});
+
+test("terminal speak 409 is not requested again on poll", { timeout: 5000 }, async () => {
+  const { radio, calls } = loadRadio(freshState({ speak: "409" }));
+  const row = talkbackAnswer("ans-speak-409");
+  assertNotPlayed(await radio.speakIfRadio(row));
+  const speaksAfter = count(calls, "speak");
+  assertNotPlayed(await radio.speakIfRadio(row));
+  assert.equal(count(calls, "speak"), speaksAfter);
+  assert.equal(count(calls, "event"), 1);
 });
 
 test("exhausted claim deny is not retried on every poll", { timeout: 5000 }, async () => {
