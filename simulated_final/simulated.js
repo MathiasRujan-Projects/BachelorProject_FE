@@ -242,7 +242,11 @@ function sizeCanvas(canvas) {
   if (!canvasSizes.has(canvas)) {
     const wrap = canvas.parentElement;
     canvasSizes.set(canvas, { w: wrap.clientWidth, h: wrap.clientHeight });
-    new ResizeObserver(() => canvasSizes.set(canvas, { w: wrap.clientWidth, h: wrap.clientHeight })).observe(wrap);
+    new ResizeObserver(() => {
+      const h = wrap.clientHeight;
+      const minH = parseFloat(getComputedStyle(wrap).minHeight) || 0;
+      canvasSizes.set(canvas, { w: wrap.clientWidth, h: Math.max(h, minH, 1) });
+    }).observe(wrap);
   }
   const { w, h } = canvasSizes.get(canvas);
   const dpr = Math.min(2, window.devicePixelRatio || 1);
