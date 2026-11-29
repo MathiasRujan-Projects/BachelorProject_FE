@@ -681,6 +681,7 @@ const RC_STATES = {
   red: { cls: "flag-red", title: "RED FLAG", sub: "SESSION SUSPENDED · RETURN TO PIT LANE", tower: "RED FLAG" },
   sc: { cls: "flag-sc", title: "SAFETY CAR", sub: "REDUCE SPEED · NO OVERTAKING", tower: "SAFETY CAR" },
   vsc: { cls: "flag-vsc", title: "VIRTUAL SAFETY CAR", sub: "KEEP ABOVE DELTA · NO OVERTAKING", tower: "VSC" },
+  formation: { cls: "flag-formation", title: "FORMATION LAP", sub: "FORM UP · NO OVERTAKING", tower: "FORMATION LAP" },
   yellow: { cls: "flag-yellow", title: "YELLOW FLAG", sub: "HAZARD ON TRACK · NO OVERTAKING", tower: "YELLOW" },
   blue: { cls: "flag-blue", title: "BLUE FLAG", sub: "LET THE FASTER CAR THROUGH", tower: null },
   green: { cls: "flag-green", title: "GREEN FLAG", sub: "TRACK CLEAR · RACING RESUMES", tower: null },
@@ -695,9 +696,10 @@ function raceControlState(data, now) {
   if (ev.event_type && ev.event_type !== "RDFL") rc.redUntil = 0;
   rc.lastEventSig = evSig;
   if (now < rc.redUntil) return { key: "red" };
-  const scStatus = Number(sd.safety_car_status);
+  const scStatus = Number(sd.safety_car_status ?? sd.safetyCarStatus);
   if (scStatus === 1) return { key: "sc" };
   if (scStatus === 2) return { key: "vsc" };
+  if (scStatus === 3 || sd.formation_lap || sd.in_formation_hold) return { key: "formation" };
   const flags = [1, 2, 3].map((n) => Number(sd[`sector${n}_flag`]));
   const yellow = flags.map((f, i) => (f === 3 ? i + 1 : 0)).filter(Boolean);
   if (yellow.length) return { key: "yellow", sectors: yellow };
@@ -709,7 +711,7 @@ function raceControlState(data, now) {
 function renderRaceControl(data, now) {
   const state = raceControlState(data, now);
   let key = state.key;
-  const hazard = ["red", "sc", "vsc", "yellow"].includes(key);
+  const hazard = ["red", "sc", "vsc", "formation", "yellow"].includes(key);
   if (hazard) rc.hadHazard = true;
   else if (rc.hadHazard) {
     rc.hadHazard = false;
@@ -1022,7 +1024,7 @@ function demoFrame(now) {
     session: { track_name: DEMO_TRACK, track_length_m: DEMO_TRACK_LEN, total_laps: 58, session_type: 15 },
     session_data: {
       session_time_left: 5400 - t, weather: 1, track_temperature: 38, air_temperature: 24,
-      safety_car_status: between(62, 74) ? 2 : between(80, 92) ? 1 : 0,
+      safety_car_status: between(0, 22) ? 3 : between(62, 74) ? 2 : between(80, 92) ? 1 : 0,
       sector1_flag: 0,
       sector2_flag: between(28, 40) ? 3 : 0,
       sector3_flag: between(104, 110) ? 2 : 0,
