@@ -1141,7 +1141,11 @@ export class RaceCar3D {
     if (rail) {
       const er = el.getBoundingClientRect();
       const rr = rail.getBoundingClientRect();
-      railW = Math.max(0, er.right - rr.left);
+      const overlapsVertically = rr.top < er.bottom && rr.bottom > er.top;
+      const overlapsHorizontally = rr.left < er.right;
+      if (overlapsVertically && overlapsHorizontally) {
+        railW = Math.max(0, er.right - rr.left);
+      }
     }
     return { w, h, viewW: Math.max(1, w - railW) };
   }
