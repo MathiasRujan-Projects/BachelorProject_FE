@@ -1,4 +1,4 @@
-import { RaceCar3D, WEAR_GRADIENT, DAMAGE_GRADIENT, COMPOUND_HEX, gradientCss } from "./car3d.js?v=45";
+import { RaceCar3D, WEAR_GRADIENT, DAMAGE_GRADIENT, COMPOUND_HEX, gradientCss } from "./car3d.js?v=46";
 import { PitStrategyCard, fixtureFromUrl } from "./pit-strategy.js?v=4";
 
 const API = "http://localhost:8000";
@@ -696,10 +696,13 @@ function raceControlState(data, now) {
   if (ev.event_type && ev.event_type !== "RDFL") rc.redUntil = 0;
   rc.lastEventSig = evSig;
   if (now < rc.redUntil) return { key: "red" };
-  const scStatus = Number(sd.safety_car_status ?? sd.safetyCarStatus);
+  const rawSc = sd.safety_car_status ?? sd.safetyCarStatus;
+  const scMissing = rawSc === undefined || rawSc === null || rawSc === "";
+  const scStatus = scMissing ? NaN : Number(rawSc);
   if (scStatus === 1) return { key: "sc" };
   if (scStatus === 2) return { key: "vsc" };
-  if (scStatus === 3 || sd.formation_lap || sd.in_formation_hold) return { key: "formation" };
+  if (scStatus === 3) return { key: "formation" };
+  if (Number.isNaN(scStatus) && (sd.formation_lap || sd.in_formation_hold)) return { key: "formation" };
   const flags = [1, 2, 3].map((n) => Number(sd[`sector${n}_flag`]));
   const yellow = flags.map((f, i) => (f === 3 ? i + 1 : 0)).filter(Boolean);
   if (yellow.length) return { key: "yellow", sectors: yellow };

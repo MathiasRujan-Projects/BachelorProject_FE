@@ -278,8 +278,10 @@ html, body {
 .flag-green { --rc: #22d36b; }
 .flag-blue { --rc: #3d8bff; }
 .flag-formation .rc-flag {
-  background: linear-gradient(180deg, #f8f9fc, #d4dae4);
-  background-image: repeating-linear-gradient(135deg, rgba(0, 0, 0, 0.08) 0 8px, transparent 8px 16px);
+  background-color: #e8ecf2;
+  background-image:
+    linear-gradient(180deg, #f8f9fc, #d4dae4),
+    repeating-linear-gradient(135deg, rgba(0, 0, 0, 0.08) 0 8px, transparent 8px 16px);
 }
 .flag-formation .rc-text b {
   color: #f4f6fa;
