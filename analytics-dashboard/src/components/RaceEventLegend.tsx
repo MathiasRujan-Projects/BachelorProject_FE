@@ -1,6 +1,6 @@
 import type { TSPoint } from "../types";
 import { formatRaceClock } from "../util/chartTheme";
-import { formatEventDuration, type ChartMarker, type ChartPeriod } from "../util/raceEvents";
+import { formatEventDuration, formatPeriodLapSpan, type ChartMarker, type ChartPeriod } from "../util/raceEvents";
 import { EVENT_COLORS, EVENT_LEGEND } from "./RaceEventOverlays";
 
 interface LapStart {
@@ -137,9 +137,7 @@ export function RaceEventLegend({
         kind: p.kind as string,
         t: p.start,
         title: p.label,
-        detail: [p.lap != null ? `Lap ${p.lap}` : null, formatEventDuration(p.end - p.start)]
-          .filter(Boolean)
-          .join(" · "),
+        detail: [formatPeriodLapSpan(p), formatEventDuration(p.end - p.start)].filter(Boolean).join(" · "),
       })),
     ...markers.map((m) => ({
       key: `${m.kind}-${m.t}`,
