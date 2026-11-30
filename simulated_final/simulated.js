@@ -151,6 +151,11 @@ let focusTimer = 0;
     car = c;
     window.raceCar = c;
     status.style.display = "none";
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        c._resize();
+      });
+    });
     c.loadTrack(TRACK_GLB_URL)
       .catch((err) => console.warn("[3D track]", err))
       .then(() => c.warmUp());

@@ -1134,8 +1134,9 @@ export class RaceCar3D {
 
   _stageSize() {
     const el = this.canvas.parentElement || this.canvas;
-    const w = el.clientWidth || 400;
-    const h = el.clientHeight || 300;
+    const rect = el.getBoundingClientRect();
+    const w = Math.max(1, Math.round(rect.width) || el.clientWidth || 400);
+    const h = Math.max(1, Math.round(rect.height) || el.clientHeight || 300);
     const rail = el.closest(".hero")?.querySelector(".hero-rail");
     let railW = 0;
     if (rail) {

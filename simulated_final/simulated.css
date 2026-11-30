@@ -400,16 +400,13 @@ body::before {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-.hero.panel.liquid-glass::before {
-  background: linear-gradient(180deg, rgba(8, 12, 18, 0.84), rgba(6, 9, 13, 0.88));
-}
+.hero.panel.liquid-glass::before,
 .hero.panel.liquid-glass::after {
-  z-index: 1;
-  pointer-events: none;
+  display: none;
 }
 .hero.panel.liquid-glass .car-stage {
   position: absolute;
-  inset: 64px 0 136px;
+  inset: 0;
   z-index: 5;
 }
 .hero.panel.liquid-glass .hero-team-glow {
@@ -647,7 +644,7 @@ body::before {
 }
 .car-stage {
   position: absolute;
-  inset: 64px 0 136px;
+  inset: 0;
   z-index: 1;
 }
 
@@ -919,18 +916,32 @@ body::before {
   pointer-events: auto;
 }
 @media (min-width: 1201px) and (min-aspect-ratio: 1/1) {
-  .hero-rail .speedo { gap: 6px; }
+  .hero-rail .speedo {
+    gap: 10px;
+    overflow: hidden;
+  }
+  .hero-rail .speedo-top {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .hero-rail .speedo-top .batt-rows { display: none; }
   .batt-wrap {
     flex: 0 0 auto;
-    max-height: 124px;
-    margin-top: 2px;
+    max-height: 108px;
+    margin-top: 6px;
   }
   .batt-gauge {
-    height: 116px;
-    max-height: 116px;
-    width: 116px;
+    height: 100px;
+    max-height: 100px;
+    width: 100px;
   }
-  .aero-row { margin-top: 6px; }
+  .aero-row {
+    margin-top: 4px;
+    margin-bottom: 4px;
+    flex-shrink: 0;
+  }
 }
 .speedo-top { flex: 0 0 auto; }
 .pedal {
@@ -1353,8 +1364,6 @@ body::before {
   .pit-gap { padding-bottom: 18px; flex-basis: 52px; }
   .pit-plan { right: 14px; }
   .hero { min-height: 440px; }
-  .hero-rail { bottom: 158px; }
-  .car-stage { bottom: 148px; }
   .pit-demo button, .pit-demo select { font-size: 10px; padding: 3px 8px; }
 }
 @media (max-width: 1500px) {
@@ -1823,5 +1832,25 @@ body::before {
     min-height: 0;
     height: calc(100vh - 72px);
     max-height: calc(100vh - 72px);
+  }
+}
+@media (min-width: 1201px) and (min-aspect-ratio: 1/1) and (max-width: 1920px) {
+  .topbar {
+    gap: 12px;
+    padding: 0 12px;
+  }
+  .session-strip { min-width: 0; }
+  .ss-item { padding: 0 10px; }
+  .ss-v { font-size: 15px; }
+  .top-right { gap: 8px; }
+  .brand-f1 { width: 92px; height: 32px; }
+  .brand { gap: 10px; }
+  .source-switch { flex-shrink: 1; min-width: 0; }
+  .src-btn { padding: 5px 9px; font-size: 11px; gap: 5px; }
+  .db-rec { padding: 5px 9px; font-size: 11px; letter-spacing: 0.4px; }
+  .app-nav__link {
+    padding: 0 9px;
+    font-size: 11px;
+    letter-spacing: 0.55px;
   }
 }
