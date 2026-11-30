@@ -72,11 +72,14 @@ html, body {
 body::before {
   content: "";
   position: fixed;
-  inset: 0;
+  top: var(--port-topbar-bottom, 78px);
+  left: 0;
+  right: 0;
+  bottom: 0;
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(ellipse 88% 62% at 50% -6%, rgb(var(--flag-tint-rgb) / 0.07), transparent 52%),
+    radial-gradient(ellipse 88% 62% at 50% 0%, rgb(var(--flag-tint-rgb) / 0.07), transparent 52%),
     radial-gradient(ellipse 50% 42% at 100% 48%, rgb(var(--flag-tint-rgb) / 0.05), transparent 48%),
     radial-gradient(ellipse 50% 42% at 0% 52%, rgb(var(--flag-tint-rgb) / 0.04), transparent 46%),
     #05080b;
@@ -261,7 +264,10 @@ body::before {
 /* ─── Race control: viewport glow + banner ────────────────── */
 .rc-glow {
   position: fixed;
-  inset: 0;
+  top: var(--port-topbar-bottom, 78px);
+  left: 0;
+  right: 0;
+  bottom: 0;
   pointer-events: none;
   z-index: 50;
   opacity: 0;
@@ -291,10 +297,10 @@ body::before {
 
 .rc-banner {
   position: fixed;
-  top: 9px;
+  top: var(--port-topbar-bottom, 78px);
   left: 50%;
   transform: translateX(-50%);
-  z-index: 51;
+  z-index: 55;
   display: flex;
   align-items: stretch;
   min-width: 460px;
@@ -391,13 +397,28 @@ body::before {
   background: rgba(10, 15, 22, 0.8);
   border: 1px solid rgb(var(--flag-tint-rgb) / 0.65);
   box-shadow: var(--glass-rim), var(--glass-outer);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 .hero.panel.liquid-glass::before {
   background: linear-gradient(180deg, rgba(8, 12, 18, 0.84), rgba(6, 9, 13, 0.88));
 }
-.hero.panel.liquid-glass .car-stage,
+.hero.panel.liquid-glass::after {
+  z-index: 1;
+  pointer-events: none;
+}
+.hero.panel.liquid-glass .car-stage {
+  position: absolute;
+  inset: 64px 0 136px;
+  z-index: 5;
+}
 .hero.panel.liquid-glass .hero-team-glow {
-  z-index: 2;
+  position: absolute;
+  z-index: 4;
+}
+.hero.panel.liquid-glass .hero-top,
+.hero.panel.liquid-glass .hero-rail {
+  z-index: 6;
 }
 .hero.panel.liquid-glass .hero-team-glow {
   background: none;
@@ -631,11 +652,21 @@ body::before {
 }
 
 /* ─── Live pit strategy (Phase 5 operational plan) ───────── */
-.center > .pit-plan {
+.center > .pit-plan,
+#pitPlan {
   flex-shrink: 0;
   z-index: 3;
   pointer-events: auto;
+  overflow: hidden;
+  max-height: 100%;
 }
+#pitPlan .pit-card,
+#pitPlan .pit-row {
+  overflow: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+#pitPlan .pit-row::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .hero .pit-plan {
   position: absolute;
   left: 14px;
@@ -801,7 +832,14 @@ body::before {
   .pit-glow { animation-iteration-count: 1; animation-duration: 4.8s; }
   .pit-toast { transition: none; }
 }
-#carCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#carCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: 1;
+}
 .hero-status {
   position: absolute;
   inset: 0;
@@ -1211,7 +1249,18 @@ body::before {
   background: #1e6b45;
 }
 .radio-status { margin: 0; font-size: 12px; color: var(--muted); }
-.radio-feed { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; overscroll-behavior: contain; }
+.radio-feed {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.radio-feed::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .radio-feed > .tr-card { flex-shrink: 0; }
 .radio-empty { margin: 0; font-size: 13px; }
 
@@ -1580,8 +1629,11 @@ body::before {
     align-items: flex-end;
     padding: 2px 0 0;
     overflow-x: auto;
-    overflow-y: visible;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
   }
+  .pit-row::-webkit-scrollbar { display: none; width: 0; height: 0; }
   .pit-stint { align-items: flex-end; }
   .pit-line {
     justify-content: flex-end;
@@ -1733,7 +1785,10 @@ body::before {
     overflow-y: auto;
     overflow-x: clip;
     -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
   }
+  .radio-feed::-webkit-scrollbar { display: none; width: 0; height: 0; }
   .tr-card { max-width: 100%; box-sizing: border-box; }
   .tr-line { grid-template-columns: 56px minmax(0, 1fr); }
   .tr-line p { overflow-wrap: anywhere; font-size: 13px; }
@@ -1749,7 +1804,13 @@ body::before {
 /* Landscape HD: keep team radio cards at natural height inside the scroll feed */
 @media (min-width: 1201px) and (min-aspect-ratio: 1/1) and (max-height: 980px) {
   .radio-panel { min-height: 200px; }
-  .radio-feed { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .radio-feed {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .radio-feed::-webkit-scrollbar { display: none; width: 0; height: 0; }
 }
 
 @media (min-width: 1201px) and (min-aspect-ratio: 1/1) {
