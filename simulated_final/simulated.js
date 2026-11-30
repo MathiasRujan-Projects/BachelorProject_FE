@@ -241,7 +241,11 @@ const canvasSizes = new Map();
 function sizeCanvas(canvas) {
   if (!canvasSizes.has(canvas)) {
     const wrap = canvas.parentElement;
-    canvasSizes.set(canvas, { w: wrap.clientWidth, h: wrap.clientHeight });
+    const minH0 = parseFloat(getComputedStyle(wrap).minHeight) || 0;
+    canvasSizes.set(canvas, {
+      w: wrap.clientWidth,
+      h: Math.max(wrap.clientHeight, minH0, 1),
+    });
     new ResizeObserver(() => {
       const h = wrap.clientHeight;
       const minH = parseFloat(getComputedStyle(wrap).minHeight) || 0;

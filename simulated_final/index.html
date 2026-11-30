@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Titillium+Web:wght@400;600;700;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="simulated.css?v=36" />
+  <link rel="stylesheet" href="simulated.css?v=37" />
   <script type="importmap">
   {
     "imports": {
@@ -89,44 +89,6 @@
   </header>
 
   <main class="layout">
-    <!-- Left: timing tower + lap timing -->
-    <section class="left">
-      <div class="panel tower-panel">
-        <div class="tower-head">
-          <span class="th-f1" aria-hidden="true"></span>
-          <div class="th-lap">
-            <span>LAP</span>
-            <b class="mono" id="lapNow">—</b>
-            <small class="mono">/<span id="lapTotal">—</span></small>
-          </div>
-        </div>
-        <div class="tower-flag" id="towerFlag" hidden></div>
-        <ol class="tower" id="tower"></ol>
-      </div>
-
-      <div class="panel timing-panel">
-        <div class="panel-h">
-          <h2>Lap timing</h2>
-          <span class="panel-tag" id="lapValid">—</span>
-        </div>
-        <div class="lap-now">
-          <span class="mono" id="lapCurrent">—:——.———</span>
-          <span class="lap-delta mono" id="lapDelta"></span>
-        </div>
-        <div class="lap-grid">
-          <div><span>Last</span><b class="mono" id="lapLast">—</b></div>
-          <div><span>Best</span><b class="mono best" id="lapBest">—</b></div>
-          <div><span>Gap ahead</span><b class="mono" id="gapAhead">—</b></div>
-          <div><span>Gap leader</span><b class="mono" id="gapLeader">—</b></div>
-        </div>
-        <div class="sectors">
-          <div class="sector" id="sec1"><span>S1</span><b class="mono">—</b><i></i></div>
-          <div class="sector" id="sec2"><span>S2</span><b class="mono">—</b><i></i></div>
-          <div class="sector" id="sec3"><span>S3</span><b class="mono">—</b><i></i></div>
-        </div>
-      </div>
-    </section>
-
     <!-- Centre: 3D car + map + telemetry -->
     <section class="center">
       <div class="panel hero">
@@ -238,53 +200,93 @@
       </div>
     </section>
 
-    <!-- Right: car state + team radio -->
-    <section class="right">
-      <div class="panel car-panel">
-        <div class="panel-h">
-          <h2>Tyres &amp; energy</h2>
-          <span class="compound" id="compound"><img alt="" /><span>—</span></span>
-        </div>
-        <div class="tyres">
-          <div class="tyre" id="tyreFL"></div>
-          <div class="tyre" id="tyreFR"></div>
-          <div class="tyre" id="tyreRL"></div>
-          <div class="tyre" id="tyreRR"></div>
-        </div>
-        <div class="energy">
-          <div class="en-row">
-            <div class="en-label"><span>ERS store</span><b class="mono" id="ersPct">—</b></div>
-            <div class="bar"><i id="ersBar" class="ers"></i></div>
+    <div class="layout-lower">
+      <!-- Left: timing tower + lap timing -->
+      <section class="left">
+        <div class="panel tower-panel">
+          <div class="tower-head">
+            <span class="th-f1" aria-hidden="true"></span>
+            <div class="th-lap">
+              <span>LAP</span>
+              <b class="mono" id="lapNow">—</b>
+              <small class="mono">/<span id="lapTotal">—</span></small>
+            </div>
           </div>
-          <div class="en-row">
-            <div class="en-label"><span>Fuel</span><b class="mono" id="fuelText">—</b></div>
-            <div class="bar"><i id="fuelBar" class="fuel"></i></div>
-          </div>
+          <div class="tower-flag" id="towerFlag" hidden></div>
+          <ol class="tower" id="tower"></ol>
         </div>
-        <div class="damage" id="damage"></div>
-      </div>
 
-      <div class="panel radio-panel">
-        <div class="panel-h">
-          <h2>Team radio</h2>
-          <span class="panel-tag live-tag">AI ENGINEER</span>
+        <div class="panel timing-panel">
+          <div class="panel-h">
+            <h2>Lap timing</h2>
+            <span class="panel-tag" id="lapValid">—</span>
+          </div>
+          <div class="lap-now">
+            <span class="mono" id="lapCurrent">—:——.———</span>
+            <span class="lap-delta mono" id="lapDelta"></span>
+          </div>
+          <div class="lap-grid">
+            <div><span>Last</span><b class="mono" id="lapLast">—</b></div>
+            <div><span>Best</span><b class="mono" id="lapBest">—</b></div>
+            <div><span>Gap ahead</span><b class="mono" id="gapAhead">—</b></div>
+            <div><span>Gap leader</span><b class="mono" id="gapLeader">—</b></div>
+          </div>
+          <div class="sectors">
+            <div class="sector" id="sec1"><span>S1</span><b class="mono">—</b><i></i></div>
+            <div class="sector" id="sec2"><span>S2</span><b class="mono">—</b><i></i></div>
+            <div class="sector" id="sec3"><span>S3</span><b class="mono">—</b><i></i></div>
+          </div>
         </div>
-        <div class="radio-controls">
-          <button type="button" id="radioPtt" class="radio-ptt">Wheel radio</button>
-          <form id="radioAskForm" class="radio-ask">
-            <input id="radioAsk" type="text" maxlength="240" placeholder="Ask the engineer" autocomplete="off" />
-            <button type="submit">Ask</button>
-          </form>
-          <p id="radioStatus" class="radio-status">Radio stays quiet until something matters.</p>
+
+        <div class="panel car-panel">
+          <div class="panel-h">
+            <h2>Tyres &amp; energy</h2>
+            <span class="compound" id="compound"><img alt="" /><span>—</span></span>
+          </div>
+          <div class="tyres">
+            <div class="tyre" id="tyreFL"></div>
+            <div class="tyre" id="tyreFR"></div>
+            <div class="tyre" id="tyreRL"></div>
+            <div class="tyre" id="tyreRR"></div>
+          </div>
+          <div class="energy">
+            <div class="en-row">
+              <div class="en-label"><span>ERS store</span><b class="mono" id="ersPct">—</b></div>
+              <div class="bar"><i id="ersBar" class="ers"></i></div>
+            </div>
+            <div class="en-row">
+              <div class="en-label"><span>Fuel</span><b class="mono" id="fuelText">—</b></div>
+              <div class="bar"><i id="fuelBar" class="fuel"></i></div>
+            </div>
+          </div>
+          <div class="damage" id="damage"></div>
         </div>
-        <div class="radio-feed" id="radioFeed">
-          <p class="muted radio-empty">Desktop talkback on Right Ctrl / wheel; hold Wheel radio to send a typed question.</p>
+      </section>
+
+      <!-- Right: team radio -->
+      <section class="right">
+        <div class="panel radio-panel">
+          <div class="panel-h">
+            <h2>Team radio</h2>
+            <span class="panel-tag live-tag">AI ENGINEER</span>
+          </div>
+          <div class="radio-controls">
+            <button type="button" id="radioPtt" class="radio-ptt">Wheel radio</button>
+            <form id="radioAskForm" class="radio-ask">
+              <input id="radioAsk" type="text" maxlength="240" placeholder="Ask the engineer" autocomplete="off" />
+              <button type="submit">Ask</button>
+            </form>
+            <p id="radioStatus" class="radio-status">Radio stays quiet until something matters.</p>
+          </div>
+          <div class="radio-feed" id="radioFeed">
+            <p class="muted radio-empty">Desktop talkback on Right Ctrl / wheel; hold Wheel radio to send a typed question.</p>
+          </div>
         </div>
-      </div>
-    </section>
+      </section>
+    </div>
   </main>
 
   <script src="../race-radio.js?v=6"></script>
-  <script type="module" src="simulated.js?v=74"></script>
+  <script type="module" src="simulated.js?v=75"></script>
 </body>
 </html>
