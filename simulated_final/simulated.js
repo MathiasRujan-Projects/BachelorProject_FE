@@ -694,26 +694,38 @@ const RC_STATES = {
   blue: { cls: "flag-blue", title: "BLUE FLAG", sub: "LET THE FASTER CAR THROUGH", tower: null },
   green: { cls: "flag-green", title: "GREEN FLAG", sub: "TRACK CLEAR · RACING RESUMES", tower: null },
 };
-const rc = { key: "", sig: "", glassKey: "", hadHazard: false, greenUntil: 0, redUntil: 0, lastEventSig: "" };
+const rc = { key: "", sig: "", glassKey: "", glassRgb: "", hadHazard: false, greenUntil: 0, redUntil: 0, lastEventSig: "" };
 
-const GLASS_FLAG_TONES = {
+const GLASS_FLAG_ATTR = {
   red: "red",
   yellow: "amber",
   sc: "amber",
   vsc: "amber",
-  formation: "amber",
+  formation: "ice",
   green: "green",
-  blue: "green",
+  blue: "blue",
   "": "green",
 };
 
+const GLASS_FLAG_RGB = {
+  red: "239 68 68",
+  yellow: "250 204 21",
+  sc: "250 204 21",
+  vsc: "250 204 21",
+  formation: "226 232 240",
+  green: "34 211 107",
+  blue: "59 130 246",
+  "": "34 211 107",
+};
+
 function applyGlassFlagTint(key) {
-  const tone = GLASS_FLAG_TONES[key] ?? "green";
-  if (tone === rc.glassKey) return;
+  const tone = GLASS_FLAG_ATTR[key] ?? "green";
+  const rgb = GLASS_FLAG_RGB[key] ?? GLASS_FLAG_RGB.green;
+  if (tone === rc.glassKey && rgb === rc.glassRgb) return;
   rc.glassKey = tone;
+  rc.glassRgb = rgb;
   const root = document.documentElement;
   root.dataset.flagGlass = tone;
-  const rgb = tone === "red" ? "220 38 46" : tone === "amber" ? "255 193 63" : "34 211 107";
   root.style.setProperty("--flag-tint-rgb", rgb);
 }
 
@@ -1384,6 +1396,19 @@ function connect() {
   ws.onclose = () => setTimeout(connect, 2500);
 }
 connect();
+
+function bindPortraitBannerInset() {
+  const topbar = document.querySelector(".topbar");
+  if (!topbar) return;
+  const sync = () => {
+    const rect = topbar.getBoundingClientRect();
+    document.documentElement.style.setProperty("--port-topbar-bottom", `${Math.ceil(rect.bottom + 6)}px`);
+  };
+  sync();
+  new ResizeObserver(sync).observe(topbar);
+  window.addEventListener("resize", sync, { passive: true });
+}
+bindPortraitBannerInset();
 
 function frame(now) {
   if (source === "live") {
