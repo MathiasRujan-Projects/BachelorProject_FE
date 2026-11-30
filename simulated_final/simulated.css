@@ -404,17 +404,14 @@ body::before {
 .hero.panel.liquid-glass::after {
   display: none;
 }
-.hero.panel.liquid-glass .car-stage {
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-}
 .hero.panel.liquid-glass .hero-team-glow {
   position: absolute;
+  inset: 0;
   z-index: 4;
 }
 .hero.panel.liquid-glass .hero-top,
 .hero.panel.liquid-glass .hero-rail {
+  position: absolute;
   z-index: 6;
 }
 .hero.panel.liquid-glass .hero-team-glow {
@@ -1486,7 +1483,7 @@ body::before {
   .hd-pos { font-size: 22px; }
   .hd-name { font-size: 13px; }
   .hd-team { font-size: 10px; }
-  .car-stage {
+  .hero.panel.liquid-glass .car-stage {
     position: relative;
     inset: auto;
     flex: 1 1 0;
@@ -1496,6 +1493,11 @@ body::before {
     flex-shrink: 1;
     margin: 0;
     z-index: 1;
+  }
+  .hero.panel.liquid-glass .hero-top,
+  .hero.panel.liquid-glass .hero-rail {
+    position: relative;
+    z-index: 2;
   }
   .hero-team-glow {
     -webkit-mask-image: linear-gradient(180deg, #000 0 62%, transparent 98%);
@@ -1662,10 +1664,10 @@ body::before {
 
   .center-bottom {
     display: grid;
-    grid-template-columns: 1fr 1.25fr;
+    grid-template-columns: 46fr 54fr;
     align-items: stretch;
     flex: 1 1 0;
-    gap: 8px;
+    gap: 6px;
     min-height: 168px;
     height: auto;
     max-height: none;
@@ -1832,6 +1834,11 @@ body::before {
     min-height: 0;
     height: calc(100vh - 72px);
     max-height: calc(100vh - 72px);
+  }
+  .hero.panel.liquid-glass .car-stage {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
   }
 }
 @media (min-width: 1201px) and (min-aspect-ratio: 1/1) and (max-width: 1920px) {
