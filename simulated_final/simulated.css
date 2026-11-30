@@ -1388,6 +1388,8 @@ body::before {
     gap: 10px;
     flex-wrap: nowrap;
     position: sticky;
+    top: 0;
+    margin: 0;
     background: #0a0e14;
     z-index: 60;
     isolation: isolate;

@@ -12,6 +12,14 @@
   initial-value: 0.06;
 }
 
+.liquid-glass-filter-root {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
 :root {
   --lg-filter:          url("#liquid-glass-filter");
   --lg-blur:            18px;
