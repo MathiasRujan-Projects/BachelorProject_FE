@@ -1129,13 +1129,11 @@ export class RaceCar3D {
   }
 
   _computeBasePose() {
-    const { w, h, viewW } = this._stageSize();
     const vfov = THREE.MathUtils.degToRad(this.camera.fov);
-    const aspectForDist = viewW < w - 1 ? w / h : this.camera.aspect;
-    const hfov = 2 * Math.atan(Math.tan(vfov / 2) * aspectForDist);
+    const hfov = 2 * Math.atan(Math.tan(vfov / 2) * this.camera.aspect);
     const len = this._half.f * 2;
-    const carH = this._half.u * 2 + this._half.r * 0.6;
-    const dist = Math.max(len / (2 * Math.tan(hfov / 2) * BASE_FILL), carH / (2 * Math.tan(vfov / 2) * 0.72));
+    const h = this._half.u * 2 + this._half.r * 0.6;
+    const dist = Math.max(len / (2 * Math.tan(hfov / 2) * BASE_FILL), h / (2 * Math.tan(vfov / 2) * 0.72));
     const target = this._center.clone();
     return { target, pos: target.clone().addScaledVector(this._dir(BASE_VIEW), dist), dist };
   }
@@ -1165,7 +1163,7 @@ export class RaceCar3D {
     if (viewW >= w - 1) {
       this.camera.clearViewOffset();
     } else {
-      this.camera.setViewOffset(w, h, 0, 0, viewW, h);
+      this.camera.setViewOffset(viewW, h, 0, 0, w, h);
     }
     this.camera.updateProjectionMatrix();
   }

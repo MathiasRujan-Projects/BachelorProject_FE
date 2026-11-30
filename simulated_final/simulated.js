@@ -1,4 +1,4 @@
-import { RaceCar3D, WEAR_GRADIENT, DAMAGE_GRADIENT, COMPOUND_HEX, gradientCss } from "./car3d.js?v=50";
+import { RaceCar3D, WEAR_GRADIENT, DAMAGE_GRADIENT, COMPOUND_HEX, gradientCss } from "./car3d.js?v=51";
 import { PitStrategyCard, fixtureFromUrl } from "./pit-strategy.js?v=4";
 
 const API = "http://localhost:8000";
