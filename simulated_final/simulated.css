@@ -94,11 +94,12 @@ body::before {
   gap: 24px;
   height: 72px;
   padding: 0 22px;
-  background: linear-gradient(180deg, #12151d, #0e1117);
+  background: #0a0e14;
   border-bottom: 1px solid var(--border);
   position: sticky;
   top: 0;
-  z-index: 10;
+  z-index: 60;
+  isolation: isolate;
 }
 .topbar::after {
   content: "";
@@ -135,7 +136,8 @@ body::before {
 .ss-k { font-size: 10px; color: var(--dim); text-transform: uppercase; letter-spacing: 1.6px; }
 .ss-v { font-size: 16px; font-weight: 700; white-space: nowrap; }
 
-.top-right { display: flex; align-items: center; gap: 14px; }
+.top-right { display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0; }
+.top-right .app-nav { margin-left: auto; flex-shrink: 0; }
 @keyframes pulse { 50% { opacity: 0.55; } }
 
 .source-switch {
@@ -1330,8 +1332,16 @@ body::before {
     padding: 0 10px;
     gap: 10px;
     flex-wrap: nowrap;
-    position: relative;
+    position: sticky;
+    background: #0a0e14;
+    z-index: 60;
+    isolation: isolate;
+    box-shadow: 0 1px 0 var(--border);
   }
+  .topbar::after { display: none; }
+  .top-right { flex: 1; min-width: 0; gap: 8px; }
+  .top-right .app-nav { margin-left: auto; }
+  .db-rec { padding: 4px 8px; font-size: 10px; }
   .session-strip { display: none; }
   .brand-text { display: none; }
   .brand-f1 { width: 88px; height: 28px; }
@@ -1395,6 +1405,16 @@ body::before {
     max-height: min(52vh, 420px);
     padding: 0;
     overflow: hidden;
+    justify-content: flex-start;
+  }
+  .hero.panel.liquid-glass::before,
+  .hero.panel.liquid-glass::after {
+    display: none;
+  }
+  .hero.panel.liquid-glass {
+    background: #0a0e14;
+    border-color: var(--border);
+    box-shadow: none;
   }
   .hero-top {
     position: relative;
@@ -1411,10 +1431,10 @@ body::before {
   .car-stage {
     position: relative;
     inset: auto;
-    flex: 1 1 auto;
+    flex: 1 1 0;
     height: auto;
-    min-height: 168px;
-    max-height: 228px;
+    min-height: 140px;
+    max-height: none;
     flex-shrink: 1;
     margin: 0;
     z-index: 1;
@@ -1430,10 +1450,11 @@ body::before {
     bottom: auto;
     width: 100%;
     max-width: 100%;
-    padding: 0 8px 4px;
+    padding: 0 6px 0;
+    margin-top: auto;
     flex: 0 0 auto;
     height: auto;
-    max-height: 58px;
+    max-height: none;
     flex-direction: row;
     align-items: stretch;
     pointer-events: none;
@@ -1441,18 +1462,24 @@ body::before {
   .hero-rail .speedo {
     flex: 1 1 auto;
     width: 100%;
-    min-height: 54px;
-    height: 54px;
-    max-height: 54px;
+    min-height: 68px;
+    height: 68px;
+    max-height: 68px;
     display: flex;
     flex-direction: row;
     flex-wrap: nowrap;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    padding: 6px 14px;
+    gap: 12px;
+    padding: 8px 16px;
     box-sizing: border-box;
     pointer-events: auto;
+    border-radius: 0 0 var(--radius) var(--radius);
+    background: rgba(8, 11, 16, 0.96);
+    border-top: 1px solid var(--border);
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 0;
   }
   .speedo-top { display: contents; }
   .speedo-main { display: contents; }
@@ -1479,34 +1506,35 @@ body::before {
   .batt-wrap {
     order: 4;
     flex: none;
-    width: 46px;
-    height: 46px;
+    width: 50px;
+    height: 50px;
     min-height: 0;
   }
-  .batt-gauge { height: 46px; width: 46px; max-height: 46px; }
-  .batt-gauge-read b { font-size: 13px; }
-  .batt-gauge-read span { font-size: 7px; }
+  .batt-gauge { height: 50px; width: 50px; max-height: 50px; }
+  .batt-gauge-read b { font-size: 15px; }
+  .batt-gauge-read span { font-size: 8px; }
   .batt-gauge-read small { display: none; }
   .hero-inputs {
     order: 5;
-    flex: 0 1 auto;
+    flex: 1 1 28%;
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     min-width: 0;
-    max-width: 36%;
+    max-width: 42%;
   }
-  .hero-pedals { gap: 3px; flex: 1; min-width: 0; }
-  .hero-wheel { width: 34px; flex: 0 0 34px; }
-  .hero-wheel img { width: 34px; }
-  .pedal { gap: 4px; font-size: 8px; letter-spacing: 0.6px; }
-  .pedal > span { width: 22px; }
-  .pedal-track { height: 8px; }
-  .hero-rail .speed { font-size: 26px; line-height: 1; min-width: auto; text-align: left; }
-  .speed-unit { font-size: 9px; letter-spacing: 0.8px; }
-  .hero-rail .gear { width: 34px; height: 34px; font-size: 18px; }
-  .hero-rail .rpm { font-size: 9px; line-height: 1.1; padding-bottom: 0; white-space: nowrap; }
-  .rpm-lights span { width: 7px; height: 4px; }
+  .hero-pedals { gap: 5px; flex: 1; min-width: 0; }
+  .hero-wheel { width: 44px; flex: 0 0 44px; }
+  .hero-wheel img { width: 44px; }
+  .pedal { gap: 5px; font-size: 9px; letter-spacing: 0.8px; font-weight: 800; }
+  .pedal > span { width: 26px; flex-shrink: 0; }
+  .pedal-track { height: 12px; border-radius: 6px; }
+  .hero-rail .speed { font-size: 34px; line-height: 1; min-width: auto; text-align: left; }
+  .speed-unit { font-size: 10px; letter-spacing: 1px; font-weight: 800; }
+  .hero-rail .gear { width: 40px; height: 40px; font-size: 22px; border-radius: 10px; }
+  .hero-rail .rpm { font-size: 10px; line-height: 1.1; padding-bottom: 0; white-space: nowrap; color: #cbd5e1; font-weight: 700; }
+  .rpm-lights { flex: 0 1 88px; gap: 4px; }
+  .rpm-lights span { width: 10px; height: 5px; border-radius: 2px; }
   .batt-rows, .aero-row { display: none; }
   .center > .pit-plan {
     position: relative;
@@ -1637,15 +1665,31 @@ body::before {
   .th-lap b { font-size: 22px; }
   .th-lap small { font-size: 12px; }
   .tw-row {
-    grid-template-columns: 20px 3px 30px 34px minmax(48px, 1fr) 20px;
-    gap: 3px;
-    height: 25px;
-    max-height: 27px;
-    font-size: 11px;
-    padding: 0 4px;
+    grid-template-columns: 22px 3px 30px 34px 1fr 22px;
+    gap: 4px;
+    height: auto;
+    min-height: 23px;
+    max-height: 26px;
+    font-size: 12px;
+    padding: 0 6px 0 4px;
   }
+  .tw-pos { font-size: 13px; font-weight: 900; }
+  .tw-code { font-size: 12px; font-weight: 800; letter-spacing: 0.4px; }
   .tw-logo { width: 30px; height: 20px; }
-  .tw-gap { font-size: 10px; }
+  .tw-gap {
+    font-size: 14px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: #e2e8f0;
+    text-align: right;
+    padding-left: 0;
+    padding-right: 4px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tw-row.player .tw-gap { color: #f8fafc; }
   .tower {
     flex: 1 1 auto;
     min-height: 0;
