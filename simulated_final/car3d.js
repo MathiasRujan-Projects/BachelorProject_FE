@@ -166,7 +166,13 @@ export class RaceCar3D {
     this._speedShown = 0;
     this._lastTick = 0;
 
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, premultipliedAlpha: true });
+    const renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      alpha: true,
+      premultipliedAlpha: true,
+      preserveDrawingBuffer: true,
+    });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     renderer.setClearColor(clearColor, 0);
@@ -1134,16 +1140,17 @@ export class RaceCar3D {
 
   _stageSize() {
     const el = this.canvas.parentElement || this.canvas;
-    const w = el.clientWidth || 400;
-    const h = el.clientHeight || 300;
+    const rect = el.getBoundingClientRect();
+    const w = Math.max(1, Math.round(rect.width) || el.clientWidth || 400);
+    const h = Math.max(1, Math.round(rect.height) || el.clientHeight || 300);
     const rail = el.closest(".hero")?.querySelector(".hero-rail");
     let railW = 0;
     if (rail) {
       const er = el.getBoundingClientRect();
       const rr = rail.getBoundingClientRect();
       const overlapsVertically = rr.top < er.bottom && rr.bottom > er.top;
-      const overlapsHorizontally = rr.left < er.right;
-      if (overlapsVertically && overlapsHorizontally) {
+      const railOnRight = rr.left > er.left + er.width * 0.45;
+      if (overlapsVertically && railOnRight && rr.left < er.right) {
         railW = Math.max(0, er.right - rr.left);
       }
     }
@@ -1152,8 +1159,10 @@ export class RaceCar3D {
 
   _applyProjection() {
     const { w, h, viewW } = this._stageSize();
-    this.camera.aspect = viewW / h;
-    this.camera.setViewOffset(viewW, h, 0, 0, w, h);
+    const aspect = viewW / h;
+    this.camera.aspect = aspect;
+    const insetX = Math.max(0, Math.round((w - viewW) / 2));
+    this.camera.setViewOffset(w, h, insetX, 0, viewW, h);
     this.camera.updateProjectionMatrix();
   }
 
