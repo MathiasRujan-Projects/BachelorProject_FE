@@ -22,6 +22,34 @@
   --font: "Titillium Web", system-ui, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, monospace;
   --radius: 14px;
+  /* Liquid glass flag tint (driven from JS via data-flag-glass on <html>) */
+  --flag-tint-rgb: 34 211 107;
+  --lg-tint: var(--flag-tint-rgb);
+  --lg-scene-background: radial-gradient(1200px 600px at 50% -200px, rgba(225, 6, 0, 0.12), transparent 70%), var(--bg);
+  --lg-blur: 14px;
+  --lg-saturate: 168%;
+  --lg-opacity: 0.36;
+  --lg-border-opacity: 0.38;
+  --lg-shadow: 0 16px 48px rgb(0 0 0 / 0.42);
+  --lg-edge-red: rgb(34 211 107 / 0.38);
+  --lg-edge-cyan: rgb(54 226 255 / 0.28);
+  --lg-glow: 0 0 0 1px rgb(var(--flag-tint-rgb) / 0.22), 0 0 28px rgb(var(--flag-tint-rgb) / 0.12);
+}
+
+html[data-flag-glass="green"] {
+  --flag-tint-rgb: 34 211 107;
+  --lg-edge-red: rgb(34 211 107 / 0.42);
+  --lg-edge-cyan: rgb(54 226 255 / 0.32);
+}
+html[data-flag-glass="amber"] {
+  --flag-tint-rgb: 255 193 63;
+  --lg-edge-red: rgb(255 160 40 / 0.48);
+  --lg-edge-cyan: rgb(255 210 100 / 0.35);
+}
+html[data-flag-glass="red"] {
+  --flag-tint-rgb: 220 38 46;
+  --lg-edge-red: rgb(255 60 72 / 0.55);
+  --lg-edge-cyan: rgb(255 120 130 / 0.32);
 }
 
 * { box-sizing: border-box; }
@@ -311,6 +339,45 @@ html, body {
   min-height: 0;
   position: relative;
 }
+.panel.liquid-glass {
+  --lg-radius: var(--radius);
+  background: linear-gradient(
+    165deg,
+    rgb(var(--flag-tint-rgb) / 0.16) 0%,
+    rgb(14 17 24 / 0.72) 42%,
+    rgb(9 11 16 / 0.84) 100%
+  );
+  border-color: rgb(255 255 255 / var(--lg-border-opacity));
+  box-shadow: var(--lg-shadow), var(--lg-glow), inset 0 1px 0 rgb(255 255 255 / 0.28);
+  transition:
+    border-color 420ms ease,
+    box-shadow 420ms ease,
+    background 420ms ease;
+}
+.panel.liquid-glass > * {
+  position: relative;
+  z-index: 4;
+}
+.panel.liquid-glass .panel-h,
+.panel.liquid-glass .tower-head,
+.panel.liquid-glass .lap-now,
+.panel.liquid-glass .lap-grid,
+.panel.liquid-glass .sectors,
+.panel.liquid-glass .tower {
+  z-index: 4;
+}
+.hero.liquid-glass {
+  --lg-blur: 8px;
+  --lg-saturate: 140%;
+  --lg-opacity: 0.28;
+  background: linear-gradient(180deg, rgb(var(--flag-tint-rgb) / 0.1), rgb(14 17 24 / 0.88));
+}
+.hero.liquid-glass,
+.hero.liquid-glass.liquid-glass--simple {
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate));
+          backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate));
+  filter: none;
+}
 .panel-h {
   display: flex;
   align-items: center;
@@ -349,7 +416,19 @@ html, body {
 .live-tag { color: var(--orange); }
 
 /* ─── Timing tower (TV style) ─────────────────────────────── */
-.tower-panel { flex: 1; display: flex; flex-direction: column; overflow: hidden; padding: 0 0 8px; }
+.tower-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0 0 8px;
+  gap: 0;
+}
+.tower-panel > .timing-panel {
+  flex-shrink: 0;
+  margin: 6px 10px 8px;
+  padding: 12px 14px;
+}
 .tower-head {
   display: flex;
   align-items: center;
@@ -452,8 +531,8 @@ html, body {
   line-height: 14px;
 }
 
-/* ─── Lap timing (left column) ────────────────────────────── */
-.timing-panel { flex-shrink: 0; padding: 12px 14px; }
+/* ─── Lap timing (below live timing tower) ────────────────── */
+.timing-panel { flex-shrink: 0; }
 .timing-panel .panel-h { margin-bottom: 4px; }
 .lap-now { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 .lap-now > span:first-child { font-size: 30px; font-weight: 700; letter-spacing: -0.5px; }
@@ -492,7 +571,6 @@ html, body {
   padding: 0;
   overflow: hidden;
   min-height: 340px;
-  background: #12151d;
 }
 .hero-team-glow {
   position: absolute;
@@ -1388,6 +1466,9 @@ html, body {
   }
   #map, #trace { min-height: 1px; }
 
+  .left {
+    grid-template-rows: minmax(0, 1fr);
+  }
   .tower-panel {
     flex: 1 1 0;
     min-height: 0;
@@ -1396,6 +1477,12 @@ html, body {
     overflow: hidden;
     display: flex;
     flex-direction: column;
+  }
+  .tower-panel > .timing-panel {
+    flex: 0 0 auto;
+    margin: 4px 6px 4px;
+    padding: 6px 8px;
+    min-height: 0;
   }
   .tower-head { padding: 6px 10px; margin-bottom: 4px; }
   .th-lap b { font-size: 22px; }
@@ -1419,10 +1506,6 @@ html, body {
     align-content: stretch;
   }
 
-  .timing-panel {
-    flex: 0 0 auto;
-    padding: 6px 8px;
-  }
   .lap-now > span:first-child { font-size: 18px; }
   .lap-grid { margin-bottom: 4px; gap: 2px 8px; }
   .lap-grid b { font-size: 11px; }
@@ -1468,4 +1551,17 @@ html, body {
 @media (min-width: 1201px) and (min-aspect-ratio: 1/1) and (max-height: 980px) {
   .radio-panel { min-height: 200px; }
   .radio-feed { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+}
+
+@media (min-width: 1201px) and (min-aspect-ratio: 1/1) {
+  html, body {
+    height: 100vh;
+    max-height: 100vh;
+    overflow: hidden;
+  }
+  .layout {
+    min-height: 0;
+    height: calc(100vh - 72px);
+    max-height: calc(100vh - 72px);
+  }
 }

@@ -694,7 +694,28 @@ const RC_STATES = {
   blue: { cls: "flag-blue", title: "BLUE FLAG", sub: "LET THE FASTER CAR THROUGH", tower: null },
   green: { cls: "flag-green", title: "GREEN FLAG", sub: "TRACK CLEAR · RACING RESUMES", tower: null },
 };
-const rc = { key: "", sig: "", hadHazard: false, greenUntil: 0, redUntil: 0, lastEventSig: "" };
+const rc = { key: "", sig: "", glassKey: "", hadHazard: false, greenUntil: 0, redUntil: 0, lastEventSig: "" };
+
+const GLASS_FLAG_TONES = {
+  red: "red",
+  yellow: "amber",
+  sc: "amber",
+  vsc: "amber",
+  formation: "amber",
+  green: "green",
+  blue: "green",
+  "": "green",
+};
+
+function applyGlassFlagTint(key) {
+  const tone = GLASS_FLAG_TONES[key] ?? "green";
+  if (tone === rc.glassKey) return;
+  rc.glassKey = tone;
+  const root = document.documentElement;
+  root.dataset.flagGlass = tone;
+  const rgb = tone === "red" ? "220 38 46" : tone === "amber" ? "255 193 63" : "34 211 107";
+  root.style.setProperty("--flag-tint-rgb", rgb);
+}
 
 function raceControlState(data, now) {
   const sd = data.session_data || {};
@@ -729,6 +750,8 @@ function renderRaceControl(data, now) {
     rc.greenUntil = now + 4000;
   }
   if (!key && now < (rc.greenUntil || 0)) key = "green";
+
+  applyGlassFlagTint(key);
 
   const sig = `${key}|${(state.sectors || []).join(",")}`;
   if (sig === rc.sig) return;
