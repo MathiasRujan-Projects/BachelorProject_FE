@@ -1159,10 +1159,12 @@ export class RaceCar3D {
 
   _applyProjection() {
     const { w, h, viewW } = this._stageSize();
-    const aspect = viewW / h;
-    this.camera.aspect = aspect;
-    const insetX = Math.max(0, Math.round((w - viewW) / 2));
-    this.camera.setViewOffset(w, h, insetX, 0, viewW, h);
+    this.camera.aspect = viewW / h;
+    if (viewW >= w - 1) {
+      this.camera.clearViewOffset();
+    } else {
+      this.camera.setViewOffset(viewW, h, 0, 0, w, h);
+    }
     this.camera.updateProjectionMatrix();
   }
 

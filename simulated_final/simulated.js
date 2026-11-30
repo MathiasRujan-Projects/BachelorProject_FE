@@ -1,4 +1,4 @@
-import { RaceCar3D, WEAR_GRADIENT, DAMAGE_GRADIENT, COMPOUND_HEX, gradientCss } from "./car3d.js?v=46";
+import { RaceCar3D, WEAR_GRADIENT, DAMAGE_GRADIENT, COMPOUND_HEX, gradientCss } from "./car3d.js?v=51";
 import { PitStrategyCard, fixtureFromUrl } from "./pit-strategy.js?v=4";
 
 const API = "http://localhost:8000";
@@ -1407,7 +1407,7 @@ function bindPortraitBannerInset() {
   if (!topbar) return;
   const sync = () => {
     const rect = topbar.getBoundingClientRect();
-    document.documentElement.style.setProperty("--port-topbar-bottom", `${Math.ceil(rect.bottom + 6)}px`);
+    document.documentElement.style.setProperty("--port-topbar-bottom", `${Math.ceil(rect.bottom)}px`);
   };
   sync();
   new ResizeObserver(sync).observe(topbar);
