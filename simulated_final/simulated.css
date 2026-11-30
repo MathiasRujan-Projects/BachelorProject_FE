@@ -301,28 +301,7 @@ html, body {
   height: calc(100vh - 72px);
   min-height: 780px;
 }
-.layout-lower { display: contents; }
 .left, .center, .right { display: flex; flex-direction: column; gap: 14px; min-height: 0; min-width: 0; }
-.center { grid-column: 2; }
-.left { grid-column: 1; }
-.right { grid-column: 3; }
-
-@media (min-width: 1201px) and (min-aspect-ratio: 1/1) {
-  .layout-lower { display: contents; }
-  .left { display: contents; }
-  .center { grid-column: 2; }
-  .tower-panel { grid-column: 1; }
-  .timing-panel { grid-column: 1; }
-  .car-panel { grid-column: 3; }
-  .right {
-    grid-column: 3;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    min-height: 0;
-    min-width: 0;
-  }
-}
 
 .panel {
   background: linear-gradient(180deg, var(--panel), #11141c);
@@ -531,13 +510,16 @@ html, body {
 }
 
 /* ─── Live pit strategy (Phase 5 operational plan) ───────── */
-.pit-plan {
+.center > .pit-plan {
+  flex-shrink: 0;
+  z-index: 3;
+  pointer-events: auto;
+}
+.hero .pit-plan {
   position: absolute;
   left: 14px;
   right: 342px;
   bottom: 14px;
-  z-index: 3;
-  pointer-events: auto;
 }
 .pit-card {
   --pit-accent: var(--f1-red);
@@ -1223,9 +1205,9 @@ html, body {
   .src-btn { font-size: 10px; padding: 4px 8px; }
 
   .layout {
-    display: flex;
-    flex-direction: column;
-    grid-template-columns: unset;
+    display: grid;
+    grid-template-columns: 46fr 54fr;
+    grid-template-rows: auto minmax(0, 1fr);
     height: calc(100dvh - var(--port-topbar));
     max-height: calc(100dvh - var(--port-topbar));
     min-height: 0;
@@ -1236,22 +1218,16 @@ html, body {
     overflow: hidden;
   }
   .center {
-    grid-column: auto;
-    flex: 0 0 auto;
+    grid-column: 1 / -1;
+    grid-row: 1;
+    flex: none;
     width: 100%;
     min-height: 0;
-    gap: 6px;
-  }
-  .layout-lower {
-    display: grid;
-    grid-template-columns: 46fr 54fr;
-    flex: 1 1 auto;
-    min-height: 0;
-    gap: 6px;
-    overflow: hidden;
+    gap: 5px;
   }
   .left {
-    grid-column: auto;
+    grid-column: 1;
+    grid-row: 2;
     display: flex;
     flex-direction: column;
     gap: 5px;
@@ -1260,13 +1236,14 @@ html, body {
     overflow: hidden;
   }
   .right {
-    grid-column: auto;
+    grid-column: 2;
+    grid-row: 2;
     display: flex;
     flex-direction: column;
+    gap: 5px;
     min-height: 0;
     min-width: 0;
     overflow: hidden;
-    overflow-y: visible;
     padding-right: 0;
   }
   .panel { max-width: 100%; padding: 8px 10px; }
@@ -1278,9 +1255,8 @@ html, body {
     flex-direction: column;
     flex: 0 0 auto;
     min-height: 0;
-    max-height: 268px;
     padding: 0;
-    overflow: hidden;
+    overflow: visible;
   }
   .hero-top {
     position: relative;
@@ -1297,9 +1273,9 @@ html, body {
   .car-stage {
     position: relative;
     inset: auto;
-    height: 192px;
-    min-height: 185px;
-    max-height: 200px;
+    height: 172px;
+    min-height: 165px;
+    max-height: 180px;
     flex-shrink: 0;
     margin: 0;
     z-index: 1;
@@ -1317,8 +1293,8 @@ html, body {
     max-width: 100%;
     padding: 0 8px 4px;
     flex: 0 0 auto;
-    min-height: 56px;
-    max-height: 64px;
+    min-height: 52px;
+    max-height: 58px;
     pointer-events: none;
   }
   .hero-rail .speedo {
@@ -1360,18 +1336,18 @@ html, body {
   .rpm-lights { margin-bottom: 2px; }
   .rpm-lights span { width: 8px; height: 4px; }
   .batt-rows, .aero-row { display: none; }
-  .pit-plan {
+  .center > .pit-plan {
     position: relative;
     left: auto;
     right: auto;
     bottom: auto;
-    margin: 0 8px;
+    margin: 0;
     flex: 0 0 auto;
-    min-height: 84px;
-    max-height: 96px;
-    overflow: hidden;
+    min-height: 76px;
+    max-height: 84px;
+    overflow: visible;
   }
-  .pit-plan:empty {
+  .center > .pit-plan:empty {
     border-radius: 10px;
     background: rgba(0, 0, 0, 0.2);
     border: 1px dashed color-mix(in srgb, var(--border) 85%, transparent);
@@ -1389,8 +1365,8 @@ html, body {
     flex: 0 0 auto;
     gap: 6px;
     min-height: 0;
-    height: 188px;
-    max-height: 200px;
+    height: 178px;
+    max-height: 188px;
   }
   .map-panel,
   .trace-panel {
@@ -1442,14 +1418,13 @@ html, body {
   .sector b { font-size: 11px; }
 
   .car-panel {
-    grid-column: auto;
     flex: 0 0 auto;
     padding: 6px 8px;
   }
   .car-panel .tyres { gap: 6px; }
-  .car-panel .tyre { min-height: 52px; }
+  .car-panel .tyre { min-height: 48px; }
   .car-panel .energy { gap: 4px; margin-top: 4px; }
-  .car-panel .damage { margin-top: 4px; max-height: 36px; overflow: hidden; }
+  .car-panel .damage { margin-top: 4px; }
 
   .radio-panel {
     flex: 1 1 auto;
