@@ -1341,7 +1341,7 @@ body::before {
   .layout {
     display: grid;
     grid-template-columns: 46fr 54fr;
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1.14fr) minmax(0, 1fr);
     height: calc(100dvh - var(--port-topbar));
     max-height: calc(100dvh - var(--port-topbar));
     min-height: 0;
@@ -1354,10 +1354,12 @@ body::before {
   .center {
     grid-column: 1 / -1;
     grid-row: 1;
-    flex: none;
+    flex: 1 1 0;
     width: 100%;
     min-height: 0;
+    max-height: 100%;
     gap: 5px;
+    overflow: hidden;
   }
   .left {
     grid-column: 1;
@@ -1388,10 +1390,11 @@ body::before {
   .hero {
     display: flex;
     flex-direction: column;
-    flex: 0 0 auto;
+    flex: 1 1 auto;
     min-height: 0;
+    max-height: min(52vh, 420px);
     padding: 0;
-    overflow: visible;
+    overflow: hidden;
   }
   .hero-top {
     position: relative;
@@ -1408,10 +1411,11 @@ body::before {
   .car-stage {
     position: relative;
     inset: auto;
-    height: 255px;
-    min-height: 240px;
-    max-height: 270px;
-    flex-shrink: 0;
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 168px;
+    max-height: 228px;
+    flex-shrink: 1;
     margin: 0;
     z-index: 1;
   }
@@ -1428,18 +1432,26 @@ body::before {
     max-width: 100%;
     padding: 0 8px 4px;
     flex: 0 0 auto;
-    min-height: 52px;
-    max-height: none;
+    height: auto;
+    max-height: 58px;
+    flex-direction: row;
+    align-items: stretch;
     pointer-events: none;
   }
   .hero-rail .speedo {
-    flex: none;
-    min-height: 52px;
+    flex: 1 1 auto;
+    width: 100%;
+    min-height: 54px;
+    height: 54px;
+    max-height: 54px;
     display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    padding: 8px 14px;
+    padding: 6px 14px;
+    box-sizing: border-box;
     pointer-events: auto;
   }
   .speedo-top { display: contents; }
@@ -1448,27 +1460,31 @@ body::before {
     order: 1;
     flex: 0 0 auto;
     min-width: 0;
+    align-items: baseline;
+    gap: 4px;
   }
   .rpm-lights {
     order: 2;
-    flex: 1 1 auto;
+    flex: 0 1 72px;
     justify-content: center;
     margin-bottom: 0;
     min-width: 0;
+    gap: 3px;
   }
   .gear-block {
     order: 3;
     flex: 0 0 auto;
+    gap: 0;
   }
   .batt-wrap {
     order: 4;
     flex: none;
-    width: 52px;
-    height: 52px;
+    width: 46px;
+    height: 46px;
     min-height: 0;
   }
-  .batt-gauge { height: 52px; width: 52px; max-height: 52px; }
-  .batt-gauge-read b { font-size: 14px; }
+  .batt-gauge { height: 46px; width: 46px; max-height: 46px; }
+  .batt-gauge-read b { font-size: 13px; }
   .batt-gauge-read span { font-size: 7px; }
   .batt-gauge-read small { display: none; }
   .hero-inputs {
@@ -1478,14 +1494,19 @@ body::before {
     align-items: center;
     gap: 6px;
     min-width: 0;
+    max-width: 36%;
   }
-  .hero-pedals { gap: 4px; flex: 1; min-width: 0; }
-  .hero-wheel { width: 36px; flex: 0 0 36px; }
-  .hero-wheel img { width: 36px; }
-  .hero-rail .speed { font-size: 28px; line-height: 1; }
-  .hero-rail .gear { width: 36px; height: 36px; font-size: 20px; }
-  .hero-rail .rpm { font-size: 10px; line-height: 1.15; padding-bottom: 1px; }
-  .rpm-lights span { width: 8px; height: 4px; }
+  .hero-pedals { gap: 3px; flex: 1; min-width: 0; }
+  .hero-wheel { width: 34px; flex: 0 0 34px; }
+  .hero-wheel img { width: 34px; }
+  .pedal { gap: 4px; font-size: 8px; letter-spacing: 0.6px; }
+  .pedal > span { width: 22px; }
+  .pedal-track { height: 8px; }
+  .hero-rail .speed { font-size: 26px; line-height: 1; min-width: auto; text-align: left; }
+  .speed-unit { font-size: 9px; letter-spacing: 0.8px; }
+  .hero-rail .gear { width: 34px; height: 34px; font-size: 18px; }
+  .hero-rail .rpm { font-size: 9px; line-height: 1.1; padding-bottom: 0; white-space: nowrap; }
+  .rpm-lights span { width: 7px; height: 4px; }
   .batt-rows, .aero-row { display: none; }
   .center > .pit-plan {
     position: relative;
@@ -1494,9 +1515,11 @@ body::before {
     bottom: auto;
     margin: 0;
     flex: 0 0 auto;
-    min-height: 76px;
-    max-height: 84px;
-    overflow: visible;
+    min-height: 0;
+    max-height: none;
+    overflow: hidden;
+    z-index: 1;
+    isolation: isolate;
   }
   .center > .pit-plan:empty {
     display: none;
@@ -1506,40 +1529,59 @@ body::before {
     padding: 0;
     border: 0;
   }
-  .pit-card { padding: 4px 14px 5px; }
+  .pit-card { padding: 4px 14px 4px; }
   .pit-head { height: 16px; }
   .pit-title { font-size: 9px; letter-spacing: 1.6px; }
+  .pit-demo {
+    margin-top: 3px;
+    gap: 4px 6px;
+    flex-wrap: nowrap;
+  }
+  .pit-demo button, .pit-demo select {
+    font-size: 8px;
+    padding: 2px 6px;
+    max-width: none;
+  }
+  .pit-demo label {
+    font-size: 8px;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .pit-demo select { max-width: 112px; }
   .pit-row {
-    align-items: center;
-    padding: 4px 0 2px;
+    align-items: flex-end;
+    padding: 2px 0 0;
     overflow-x: auto;
     overflow-y: visible;
   }
-  .pit-stint { align-items: center; }
+  .pit-stint { align-items: flex-end; }
   .pit-line {
-    justify-content: center;
-    align-self: center;
-    padding: 2px 2px 20px;
+    justify-content: flex-end;
+    align-self: auto;
+    padding: 2px 2px 18px;
+    min-width: 28px;
   }
   .pit-flag {
-    align-self: center;
-    padding: 0 2px 20px 0;
+    align-self: flex-end;
+    padding: 0 2px 18px 0;
     margin-left: 0;
   }
-  .pit-node { width: 44px; align-self: flex-end; }
-  .pit-tyre { width: 36px; height: 36px; }
+  .pit-node { width: 44px; align-self: auto; }
+  .pit-tyre { width: 36px; height: 36px; margin: 0 0 5px; }
+  .pit-box.is-plan, .pit-box.is-done { margin-bottom: 2px; }
   .pit-tyre__ph { width: 30px; height: 30px; border-width: 3px; font-size: 9px; }
 
   .center-bottom {
     display: grid;
     grid-template-columns: 1fr 1.25fr;
     align-items: stretch;
-    flex: 0 0 auto;
+    flex: 1 1 0;
     gap: 8px;
-    min-height: 0;
-    height: 245px;
-    min-height: 230px;
-    max-height: 260px;
+    min-height: 168px;
+    height: auto;
+    max-height: none;
+    position: relative;
+    z-index: 2;
   }
   .map-panel,
   .trace-panel {
