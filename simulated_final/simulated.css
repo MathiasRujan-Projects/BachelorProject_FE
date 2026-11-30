@@ -28,8 +28,8 @@
   --lg-blur: 18px;
   --lg-saturate: 160%;
   --lg-opacity: 1;
-  --glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 1px 14px rgb(var(--flag-tint-rgb) / 0.16), inset 0 -1px 0 rgb(var(--flag-tint-rgb) / 0.2);
-  --glass-outer: 0 0 22px rgb(var(--flag-tint-rgb) / 0.14), 0 10px 28px rgba(0, 0, 0, 0.55);
+  --glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 0 14px rgb(var(--flag-tint-rgb) / 0.16);
+  --glass-outer: 0 0 16px rgb(var(--flag-tint-rgb) / 0.2), 0 10px 28px rgba(0, 0, 0, 0.55);
 }
 
 html[data-flag-glass="green"] {
@@ -38,14 +38,24 @@ html[data-flag-glass="green"] {
   --lg-edge-cyan: rgb(54 226 255 / 0.32);
 }
 html[data-flag-glass="amber"] {
-  --flag-tint-rgb: 255 193 63;
-  --lg-edge-red: rgb(255 160 40 / 0.48);
-  --lg-edge-cyan: rgb(255 210 100 / 0.35);
+  --flag-tint-rgb: 250 204 21;
+  --lg-edge-red: rgb(250 180 40 / 0.48);
+  --lg-edge-cyan: rgb(255 220 100 / 0.35);
 }
 html[data-flag-glass="red"] {
-  --flag-tint-rgb: 220 38 46;
-  --lg-edge-red: rgb(255 60 72 / 0.55);
-  --lg-edge-cyan: rgb(255 120 130 / 0.32);
+  --flag-tint-rgb: 239 68 68;
+  --lg-edge-red: rgb(255 80 90 / 0.55);
+  --lg-edge-cyan: rgb(255 130 140 / 0.32);
+}
+html[data-flag-glass="blue"] {
+  --flag-tint-rgb: 59 130 246;
+  --lg-edge-red: rgb(59 130 246 / 0.48);
+  --lg-edge-cyan: rgb(100 165 255 / 0.35);
+}
+html[data-flag-glass="ice"] {
+  --flag-tint-rgb: 226 232 240;
+  --lg-edge-red: rgb(226 232 240 / 0.55);
+  --lg-edge-cyan: rgb(248 250 252 / 0.38);
 }
 
 * { box-sizing: border-box; }
@@ -66,10 +76,9 @@ body::before {
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(ellipse 120% 88% at 50% -8%, rgb(var(--flag-tint-rgb) / 0.14), transparent 58%),
-    radial-gradient(ellipse 72% 62% at 100% 42%, rgb(var(--flag-tint-rgb) / 0.12), transparent 56%),
-    radial-gradient(ellipse 72% 62% at 0% 58%, rgb(var(--flag-tint-rgb) / 0.1), transparent 54%),
-    radial-gradient(ellipse 95% 72% at 50% 108%, rgb(var(--flag-tint-rgb) / 0.08), transparent 62%),
+    radial-gradient(ellipse 88% 62% at 50% -6%, rgb(var(--flag-tint-rgb) / 0.07), transparent 52%),
+    radial-gradient(ellipse 50% 42% at 100% 48%, rgb(var(--flag-tint-rgb) / 0.05), transparent 48%),
+    radial-gradient(ellipse 50% 42% at 0% 52%, rgb(var(--flag-tint-rgb) / 0.04), transparent 46%),
     #05080b;
   transition: background 420ms ease;
 }
@@ -351,8 +360,8 @@ body::before {
 .panel.liquid-glass {
   --lg-radius: var(--radius);
   --lg-tint: var(--flag-tint-rgb);
-  background: rgba(10, 15, 22, 0.78);
-  border: 1px solid rgb(var(--flag-tint-rgb) / 0.42);
+  background: rgba(10, 15, 22, 0.8);
+  border: 1px solid rgb(var(--flag-tint-rgb) / 0.65);
   box-shadow: var(--glass-rim), var(--glass-outer);
   transition: border-color 420ms ease, box-shadow 420ms ease, background 420ms ease;
 }
@@ -377,8 +386,8 @@ body::before {
   z-index: 4;
 }
 .hero.panel.liquid-glass {
-  background: rgba(8, 10, 14, 0.82);
-  border: 1px solid rgb(var(--flag-tint-rgb) / 0.42);
+  background: rgba(10, 15, 22, 0.8);
+  border: 1px solid rgb(var(--flag-tint-rgb) / 0.65);
   box-shadow: var(--glass-rim), var(--glass-outer);
 }
 .hero.panel.liquid-glass::before {
@@ -589,7 +598,7 @@ body::before {
 .sector b { display: block; font-size: 14px; margin-top: 1px; }
 .timing-panel .sector,
 .lap-timing .sector {
-  padding: 4px 8px 8px;
+  padding: 4px 8px 14px;
 }
 .sector i { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--border); }
 .sector.active i { background: var(--text); animation: pulse 1s infinite; }
@@ -1332,7 +1341,7 @@ body::before {
   .layout {
     display: grid;
     grid-template-columns: 46fr 54fr;
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1.14fr) minmax(0, 1fr);
     height: calc(100dvh - var(--port-topbar));
     max-height: calc(100dvh - var(--port-topbar));
     min-height: 0;
@@ -1345,10 +1354,12 @@ body::before {
   .center {
     grid-column: 1 / -1;
     grid-row: 1;
-    flex: none;
+    flex: 1 1 0;
     width: 100%;
     min-height: 0;
+    max-height: 100%;
     gap: 5px;
+    overflow: hidden;
   }
   .left {
     grid-column: 1;
@@ -1379,10 +1390,11 @@ body::before {
   .hero {
     display: flex;
     flex-direction: column;
-    flex: 0 0 auto;
+    flex: 1 1 auto;
     min-height: 0;
+    max-height: min(52vh, 420px);
     padding: 0;
-    overflow: visible;
+    overflow: hidden;
   }
   .hero-top {
     position: relative;
@@ -1399,10 +1411,11 @@ body::before {
   .car-stage {
     position: relative;
     inset: auto;
-    height: 255px;
-    min-height: 240px;
-    max-height: 270px;
-    flex-shrink: 0;
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 168px;
+    max-height: 228px;
+    flex-shrink: 1;
     margin: 0;
     z-index: 1;
   }
@@ -1419,48 +1432,81 @@ body::before {
     max-width: 100%;
     padding: 0 8px 4px;
     flex: 0 0 auto;
-    min-height: 52px;
+    height: auto;
     max-height: 58px;
+    flex-direction: row;
+    align-items: stretch;
     pointer-events: none;
   }
   .hero-rail .speedo {
-    flex: none;
-    min-height: 0;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 56px minmax(68px, 22%);
+    flex: 1 1 auto;
+    width: 100%;
+    min-height: 54px;
+    height: 54px;
+    max-height: 54px;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
     align-items: center;
-    gap: 6px 8px;
-    padding: 4px 8px;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 6px 14px;
+    box-sizing: border-box;
     pointer-events: auto;
   }
-  .speedo-top { grid-column: 1; min-width: 0; }
-  .speedo-main { gap: 6px; }
+  .speedo-top { display: contents; }
+  .speedo-main { display: contents; }
+  .speed-block {
+    order: 1;
+    flex: 0 0 auto;
+    min-width: 0;
+    align-items: baseline;
+    gap: 4px;
+  }
+  .rpm-lights {
+    order: 2;
+    flex: 0 1 72px;
+    justify-content: center;
+    margin-bottom: 0;
+    min-width: 0;
+    gap: 3px;
+  }
+  .gear-block {
+    order: 3;
+    flex: 0 0 auto;
+    gap: 0;
+  }
   .batt-wrap {
-    grid-column: 2;
+    order: 4;
     flex: none;
-    width: 56px;
-    height: 56px;
+    width: 46px;
+    height: 46px;
     min-height: 0;
   }
-  .batt-gauge { height: 56px; width: 56px; max-height: 56px; }
-  .batt-gauge-read b { font-size: 15px; }
+  .batt-gauge { height: 46px; width: 46px; max-height: 46px; }
+  .batt-gauge-read b { font-size: 13px; }
   .batt-gauge-read span { font-size: 7px; }
   .batt-gauge-read small { display: none; }
   .hero-inputs {
-    grid-column: 3;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 36px;
-    gap: 4px;
+    order: 5;
+    flex: 0 1 auto;
+    display: flex;
     align-items: center;
+    gap: 6px;
+    min-width: 0;
+    max-width: 36%;
   }
-  .hero-pedals { gap: 4px; }
-  .hero-wheel { width: 36px; flex: 0 0 36px; }
-  .hero-wheel img { width: 36px; }
-  .hero-rail .speed { font-size: 28px; line-height: 1; }
-  .hero-rail .gear { width: 36px; height: 36px; font-size: 20px; }
-  .hero-rail .rpm { font-size: 10px; }
-  .rpm-lights { margin-bottom: 2px; }
-  .rpm-lights span { width: 8px; height: 4px; }
+  .hero-pedals { gap: 3px; flex: 1; min-width: 0; }
+  .hero-wheel { width: 34px; flex: 0 0 34px; }
+  .hero-wheel img { width: 34px; }
+  .pedal { gap: 4px; font-size: 8px; letter-spacing: 0.6px; }
+  .pedal > span { width: 22px; }
+  .pedal-track { height: 8px; }
+  .hero-rail .speed { font-size: 26px; line-height: 1; min-width: auto; text-align: left; }
+  .speed-unit { font-size: 9px; letter-spacing: 0.8px; }
+  .hero-rail .gear { width: 34px; height: 34px; font-size: 18px; }
+  .hero-rail .rpm { font-size: 9px; line-height: 1.1; padding-bottom: 0; white-space: nowrap; }
+  .rpm-lights span { width: 7px; height: 4px; }
   .batt-rows, .aero-row { display: none; }
   .center > .pit-plan {
     position: relative;
@@ -1469,9 +1515,11 @@ body::before {
     bottom: auto;
     margin: 0;
     flex: 0 0 auto;
-    min-height: 76px;
-    max-height: 84px;
-    overflow: visible;
+    min-height: 0;
+    max-height: none;
+    overflow: hidden;
+    z-index: 1;
+    isolation: isolate;
   }
   .center > .pit-plan:empty {
     display: none;
@@ -1481,22 +1529,59 @@ body::before {
     padding: 0;
     border: 0;
   }
-  .pit-card { padding: 5px 10px 4px; }
+  .pit-card { padding: 4px 14px 4px; }
   .pit-head { height: 16px; }
   .pit-title { font-size: 9px; letter-spacing: 1.6px; }
-  .pit-node { width: 44px; }
-  .pit-tyre { width: 36px; height: 36px; }
+  .pit-demo {
+    margin-top: 3px;
+    gap: 4px 6px;
+    flex-wrap: nowrap;
+  }
+  .pit-demo button, .pit-demo select {
+    font-size: 8px;
+    padding: 2px 6px;
+    max-width: none;
+  }
+  .pit-demo label {
+    font-size: 8px;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .pit-demo select { max-width: 112px; }
+  .pit-row {
+    align-items: flex-end;
+    padding: 2px 0 0;
+    overflow-x: auto;
+    overflow-y: visible;
+  }
+  .pit-stint { align-items: flex-end; }
+  .pit-line {
+    justify-content: flex-end;
+    align-self: auto;
+    padding: 2px 2px 18px;
+    min-width: 28px;
+  }
+  .pit-flag {
+    align-self: flex-end;
+    padding: 0 2px 18px 0;
+    margin-left: 0;
+  }
+  .pit-node { width: 44px; align-self: auto; }
+  .pit-tyre { width: 36px; height: 36px; margin: 0 0 5px; }
+  .pit-box.is-plan, .pit-box.is-done { margin-bottom: 2px; }
   .pit-tyre__ph { width: 30px; height: 30px; border-width: 3px; font-size: 9px; }
 
   .center-bottom {
     display: grid;
-    grid-template-columns: 1fr 1.35fr;
-    flex: 0 0 auto;
-    gap: 6px;
-    min-height: 0;
-    height: 245px;
-    min-height: 230px;
-    max-height: 260px;
+    grid-template-columns: 1fr 1.25fr;
+    align-items: stretch;
+    flex: 1 1 0;
+    gap: 8px;
+    min-height: 168px;
+    height: auto;
+    max-height: none;
+    position: relative;
+    z-index: 2;
   }
   .map-panel,
   .trace-panel {
@@ -1505,14 +1590,27 @@ body::before {
     flex: none;
     display: flex;
     flex-direction: column;
+    align-items: stretch;
     min-width: 0;
     padding: 8px 10px;
+    overflow: hidden;
+  }
+  .map-panel .panel-h,
+  .trace-panel .panel-h {
+    flex-shrink: 0;
+    margin-bottom: 6px;
+  }
+  .trace-panel .legend {
+    flex-shrink: 0;
+    gap: 6px;
+    font-size: 9px;
   }
   .map-wrap,
   .trace-wrap {
     flex: 1 1 auto;
     min-height: 0;
     height: auto;
+    padding: 2px 2px 4px;
   }
   #map, #trace { min-height: 1px; }
 
@@ -1562,7 +1660,7 @@ body::before {
   .lap-grid b { font-size: 11px; }
   .sectors { gap: 4px; }
   .timing-panel .sector,
-  .lap-timing .sector { padding: 3px 6px 7px; }
+  .lap-timing .sector { padding: 3px 6px 13px; }
   .sector b { font-size: 11px; }
 
   .car-panel {
@@ -1596,7 +1694,12 @@ body::before {
   .tr-line { grid-template-columns: 56px minmax(0, 1fr); }
   .tr-line p { overflow-wrap: anywhere; font-size: 13px; }
   .tr-name b { font-size: 16px; }
-  .rc-banner { min-width: min(92vw, 460px); max-width: calc(100vw - 24px); }
+  .rc-banner {
+    top: var(--port-topbar-bottom, calc(var(--port-topbar) + 6px));
+    min-width: min(92vw, 460px);
+    max-width: calc(100vw - 24px);
+    z-index: 8;
+  }
 }
 
 /* Landscape HD: keep team radio cards at natural height inside the scroll feed */
