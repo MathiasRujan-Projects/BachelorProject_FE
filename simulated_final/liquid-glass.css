@@ -9,18 +9,18 @@
 @property --lg-opacity {
   syntax: "<number>";
   inherits: true;
-  initial-value: 0.58;
+  initial-value: 0.06;
 }
 
 :root {
   --lg-filter:          url("#liquid-glass-filter");
-  --lg-blur:            8px;
-  --lg-saturate:        180%;
-  --lg-opacity:         0.58;
+  --lg-blur:            18px;
+  --lg-saturate:        160%;
+  --lg-opacity:         0.06;
   --lg-radius:          24px;
-  --lg-border-opacity:  0.45;
+  --lg-border-opacity:  0.42;
   --lg-tint:            255 255 255;
-  --lg-shadow:          0 22px 70px rgb(0 0 0 / 0.24);
+  --lg-shadow:          0 10px 28px rgba(0, 0, 0, 0.55);
   --lg-edge-red:        rgb(255 86 116 / 0.42);
   --lg-edge-cyan:       rgb(54 226 255 / 0.38);
 }
@@ -30,16 +30,9 @@
   isolation: isolate;
   overflow: hidden;
   border-radius: var(--lg-radius);
-
-  background: linear-gradient(
-    var(--lg-sheen-angle),
-    rgb(var(--lg-tint) / 0.38),
-    rgb(var(--lg-tint) / 0.12) 38%,
-    rgb(var(--lg-tint) / 0.2)
-  );
-
-  border: 1px solid rgb(255 255 255 / var(--lg-border-opacity));
-  box-shadow: var(--lg-shadow), inset 0 1px 0 rgb(255 255 255 / 0.42);
+  background: rgba(10, 15, 22, 0.78);
+  border: 1px solid rgb(255 255 255 / 0.14);
+  box-shadow: var(--lg-shadow);
 
   -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate));
           backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate));
@@ -56,17 +49,19 @@
 
 .liquid-glass::before {
   z-index: -1;
-  background: rgb(var(--lg-tint) / var(--lg-opacity));
+  background:
+    radial-gradient(ellipse 118% 96% at 50% 48%, rgba(8, 12, 18, 0.08) 0%, transparent 62%),
+    radial-gradient(ellipse 105% 92% at 50% 100%, rgb(var(--lg-tint) / 0.08), transparent 64%),
+    radial-gradient(ellipse 92% 80% at 0% 0%, rgb(var(--lg-tint) / 0.06), transparent 52%),
+    radial-gradient(ellipse 92% 80% at 100% 0%, rgb(var(--lg-tint) / 0.06), transparent 52%);
+  opacity: var(--lg-opacity, 0.06);
 }
 
 .liquid-glass::after {
   z-index: 3;
-  box-shadow:
-    inset  1px 0 var(--lg-edge-red),
-    inset -1px 0 var(--lg-edge-cyan),
-    inset  0  1px rgb(255 255 255 / 0.52),
-    inset  0 -18px 32px rgb(255 255 255 / 0.08);
-  mix-blend-mode: screen;
+  mix-blend-mode: normal;
+  box-shadow: none;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.08) 0%, transparent 42%);
 }
 
 .liquid-glass__content {
@@ -75,14 +70,20 @@
 }
 
 @supports (backdrop-filter: url("#liquid-glass-filter")) or (-webkit-backdrop-filter: url("#liquid-glass-filter")) {
-  .liquid-glass:not(.liquid-glass--simple) {
+  .liquid-glass:not(.liquid-glass--simple):not(.liquid-glass--no-filter) {
     -webkit-backdrop-filter: var(--lg-filter) blur(var(--lg-blur)) saturate(var(--lg-saturate));
             backdrop-filter: var(--lg-filter) blur(var(--lg-blur)) saturate(var(--lg-saturate));
   }
 }
 
 .liquid-glass--simple {
-  filter: var(--lg-filter);
+  filter: none;
+}
+
+.liquid-glass--no-filter {
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate));
+          backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate));
+  filter: none;
 }
 
 .liquid-glass--subtle {
@@ -91,7 +92,7 @@
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .liquid-glass {
-    background: rgb(var(--lg-tint) / 0.78);
+    background: rgba(10, 15, 22, 0.88);
   }
 }
 

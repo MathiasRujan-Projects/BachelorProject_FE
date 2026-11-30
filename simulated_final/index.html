@@ -7,8 +7,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Titillium+Web:wght@400;600;700;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="liquid-glass.css?v=1" />
-  <link rel="stylesheet" href="simulated.css?v=39" />
+  <link rel="stylesheet" href="liquid-glass.css?v=2" />
+  <link rel="stylesheet" href="simulated.css?v=40" />
   <script type="importmap">
   {
     "imports": {
@@ -109,7 +109,7 @@
         </div>
         <div class="tower-flag" id="towerFlag" hidden></div>
         <ol class="tower" id="tower"></ol>
-        <div class="panel timing-panel liquid-glass liquid-glass--subtle">
+        <div class="panel timing-panel lap-timing liquid-glass liquid-glass--subtle">
           <div class="panel-h">
             <h2>Lap timing</h2>
             <span class="panel-tag" id="lapValid">—</span>
@@ -135,7 +135,7 @@
 
     <!-- Centre: 3D car + map + telemetry -->
     <section class="center">
-      <div class="panel hero liquid-glass liquid-glass--simple">
+      <div class="panel hero liquid-glass liquid-glass--no-filter">
         <div class="hero-team-glow" id="heroGlow"></div>
         <div class="car-stage">
           <canvas id="carCanvas"></canvas>
