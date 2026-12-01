@@ -67,7 +67,7 @@ flowchart TB
 
 **Tracked files (git):** 113 at baseline; 127 after audit docs/CI/scripts (see final tree).
 
-**Total lines** in tracked `.ts/.tsx/.js/.mjs/.css/.html/.ps1`: ~15,391 (includes CSS/HTML; see validation for test command).
+**Total lines** in tracked `.ts/.tsx/.js/.mjs/.css/.html/.ps1`: ~15,301 (includes CSS/HTML; measured `git ls-files` + `wc -l` on cleanup branch).
 
 ---
 

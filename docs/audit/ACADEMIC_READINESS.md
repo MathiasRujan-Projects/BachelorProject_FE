@@ -36,7 +36,7 @@
 | Criterion | Met |
 | --- | --- |
 | Navigable structure | Yes |
-| No unexplained behaviour change | Yes (no runtime logic edits) |
+| No observable behaviour change | Yes (dead, unreferenced code removed) |
 | Tests match baseline | Yes (43/43) |
 | Future work documented | Yes (`FUTURE_WORK.md`) |
 | Secrets not in repo | Yes |

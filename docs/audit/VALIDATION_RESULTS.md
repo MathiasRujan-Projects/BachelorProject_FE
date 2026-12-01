@@ -29,6 +29,12 @@ No skipped or cancelled tests. No test files or assertions were changed on the c
 
 Build emitted the standard Vite chunk-size advisory (>500 kB bundle); unchanged from baseline.
 
+**Production bundle identity (external verification):** `analytics/assets/index-Cp3jXYbu.js` has identical SHA-256 on baseline tag `build-2.3` and cleanup head `1438853c`:
+
+`f1899e4c7d38cbec71546d3216e0ced69a697bad34bb648d7238d0d410d787de`
+
+Dead-code removals affect TypeScript surface only; the shipped analytics bundle bytes are unchanged.
+
 ## Live / integration validation
 
 Not run in this audit environment (no backend on port 8000, no F1 26 UDP feed). Race control and analytics behaviour were validated indirectly via unchanged runtime sources and passing characterisation tests.

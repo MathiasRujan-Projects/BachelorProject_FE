@@ -49,6 +49,20 @@ A **separate read-only agent** reviewed PR #18 at `31bdfda88984da6d075fc9485f305
 
 **Deep pass (this follow-up):** source removals and export scope tightening listed above; audit docs and LOC counts updated accordingly.
 
+## External independent review — delta (2026-12-01, `1438853c951883ef806da6639437f5b02a6e0b38`)
+
+A **separate read-only agent** reviewed the deep-pass commits on PR #18.
+
+| Field | Value |
+| --- | --- |
+| Verdict | **READY WITH NITS** |
+| Blockers | None |
+| Removed symbols | Verified unreferenced (`setEnabled`, prerace client wrappers, `DAMAGE_TINT_GRADIENT` export, narrowed exports) |
+| Tests / build | 43/43; typecheck and `vite build` pass; CI green |
+| Production bundle | Byte-identical to baseline: `analytics/assets/index-Cp3jXYbu.js` SHA-256 `f1899e4c7d38cbec71546d3216e0ced69a697bad34bb648d7238d0d410d787de` (baseline `build-2.3` and head `1438853c`) |
+
+No additional nits beyond documentation alignment were cited at this SHA.
+
 ## Residual risk
 
 Owner should still spot-check race control with backend attached; no Playwright coverage in repo.
