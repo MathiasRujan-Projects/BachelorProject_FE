@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - feature/race-engineer-ui-baseline
+      - "cleanup/**"
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: analytics-dashboard/package-lock.json
+
+      - name: Install analytics dependencies
+        run: npm ci
+        working-directory: analytics-dashboard
+
+      - name: Typecheck analytics dashboard
+        run: npm run typecheck
+        working-directory: analytics-dashboard
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Production build
+        run: npm run build
+        working-directory: analytics-dashboard

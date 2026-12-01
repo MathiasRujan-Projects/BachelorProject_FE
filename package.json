@@ -1,0 +1,11 @@
+{
+  "name": "bachelor-project-fe",
+  "private": true,
+  "description": "F1 26 Race Engineer frontend (race control + analytics)",
+  "scripts": {
+    "test": "node --test race-radio.test.js && npm test --prefix analytics-dashboard",
+    "test:radio": "node --test race-radio.test.js",
+    "typecheck": "npm run typecheck --prefix analytics-dashboard",
+    "build:analytics": "npm ci --prefix analytics-dashboard && npm run build --prefix analytics-dashboard"
+  }
+}

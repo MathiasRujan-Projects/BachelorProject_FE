@@ -88,8 +88,22 @@ simulated_final/           race control
 3dModel/                   car model used by race control
 analytics-dashboard/       React source
 analytics/                 built dashboard
+parser-debug/              backend parser field inspector (dev)
 start-dev.ps1              static server on port 5173
+docs/audit/                feature-freeze audit deliverables
 ```
+
+## Tests
+
+Node **22+** (built-in test runner and TypeScript strip for one analytics test):
+
+```bash
+npm test              # race-radio (40) + raceEvents coalesce (3)
+npm run typecheck     # analytics-dashboard tsc --noEmit
+npm run build:analytics
+```
+
+CI runs the same checks on pull requests (see `.github/workflows/ci.yml`).
 
 ## Limitations
 

@@ -12,7 +12,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
-// Mesh groups from tools/glb-inspector.html (fia_f1_2026_car.glb).
+// Mesh groups documented against fia_f1_2026_car.glb (runtime loads fia_f1_2026_car_opt.glb).
 const MESH_EXACT = {
   frontWing: ["Object_127", "Object_165", "Object_168", "Object_351"],
   rearWing: ["Object_35", "Object_37", "Object_106", "Object_108", "Object_342", "Object_344"],
