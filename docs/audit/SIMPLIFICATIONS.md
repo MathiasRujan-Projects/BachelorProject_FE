@@ -1,22 +1,39 @@
 # Summary of simplified implementations
 
-No functional refactors or logic simplifications were applied on the cleanup branch.
+Low-risk dead code removal and export narrowing after a full read of the large first-party modules. **No** radio logic, thresholds, fetch URLs for active features, or test assertions were changed.
 
-Rationale:
+## Removed symbols (grep: zero references outside definition)
 
-- Live telemetry (`simulated_final/simulated.js`, `car3d.js`, `race-radio.js`) and analytics strategy pages touch backend contracts and regression-sensitive radio behaviour.
-- The brief requires **zero observable behaviour change** during feature freeze.
-- Existing characterisation tests (43 cases) already lock radio and chart coalescing behaviour.
+| Symbol | File | Justification |
+| --- | --- | --- |
+| `setEnabled` | `simulated_final/pit-strategy.js` | Deprecated alias; all callers use `setMode` |
+| `fetchPrerace`, `calculatePrerace`, `submitGameStrategy` | `analytics-dashboard/src/api/client.ts` | Superseded by planner endpoints used in `PreRaceStrategyPage`; backend routes still exist |
+| `PreraceStint`, `PreracePlan`, `PreraceDocument`, `PreraceSnapshot` | `client.ts` | Types only used by removed wrappers |
+| `DAMAGE_TINT_GRADIENT` export | `simulated_final/car3d.js` | Never imported; internal `DAMAGE_TINT_STOPS` unchanged |
+
+## Export scope narrowed (same runtime bundle)
+
+| Symbol | File | Notes |
+| --- | --- | --- |
+| `deltaWording` | `ComparisonPanel.tsx` | File-local helper |
+| `ROLE_COLOR` | `StrategySequence.tsx` | File-local constant |
+| `DISPLAY_MAX` | `chartDecimate.ts` | File-local constant |
 
 ## Documentation-only clarifications
 
 | File | Change |
 | --- | --- |
-| `simulated_final/car3d.js` | Comment updated to note runtime loads `fia_f1_2026_car_opt.glb` while mesh group names reference the full `fia_f1_2026_car.glb`. |
-| `parser-debug/index.html` | Duplicate nav link to race control removed (markup only). |
+| `simulated_final/car3d.js` | JSDoc load path uses `fia_f1_2026_car_opt.glb` |
+| `parser-debug/index.html` | Duplicate nav link removed |
 
-## Proposals not implemented (see Future Work register)
+## Not simplified (behaviour / risk)
 
-- Consolidate duplicate car GLB assets after owner confirms the non-optimised file is not required for tooling.
-- Optional code-splitting for the analytics bundle (Vite advisory only; would change load timing).
-- Archive `assets/f1-better-telemetry/` and unused `TrackImages/` if the report does not cite them.
+- `race-radio.js` state machine length — regression tests lock semantics
+- `car3d.js` rendering and pit animation — WebGL complexity justified
+- `PreRaceStrategyPage.tsx` — mirrors backend planner; splitting UI is HIGH risk
+- `console.log` / `console.warn` in live paths — operational diagnostics
+
+## Proposals not implemented (see `FUTURE_WORK.md`)
+
+- Bundle splitting, static asset archive, GLB deduplication, dependency upgrades, E2E tests
+- Re-introduce dedicated prerace document UI wired to `/api/race-engineer/prerace*` if product needs it outside planner page (FW-FE-11)

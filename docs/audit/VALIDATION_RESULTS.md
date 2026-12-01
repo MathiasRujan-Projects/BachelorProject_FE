@@ -1,7 +1,8 @@
 # Baseline versus final validation results
 
 **Frozen baseline:** tag `build-2.3` · commit `d4356d7bdd1cb060106e9b1081354e67c9ed838f`  
-**Cleanup branch:** `cleanup/build-2.3-audit` (off baseline)
+**Cleanup branch:** `cleanup/build-2.3-audit` (off baseline)  
+**Second pass:** dead-code removal; tests/build unchanged (43/43)
 
 ## Automated tests (Node built-in test runner)
 

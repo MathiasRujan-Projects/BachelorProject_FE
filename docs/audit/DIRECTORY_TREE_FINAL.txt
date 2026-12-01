@@ -1,6 +1,6 @@
 # Repository tree at cleanup/build-2.3-audit
 # Tracked file count: 127
-# Generated: 2026-12-01
+# Generated: 2026-12-01 (deep pass)
 
 3dModel/fia_f1_2026_car.glb
 3dModel/fia_f1_2026_car_opt.glb

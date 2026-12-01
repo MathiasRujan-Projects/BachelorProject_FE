@@ -65,7 +65,7 @@ flowchart TB
 | Root tests | `race-radio.test.js` | Characterisation | ~1,707 (test file) |
 | **First-party source total** | | | **~11,581** |
 
-**Tracked files (git):** 113 at baseline; +15 after audit docs/CI/scripts (see final tree).
+**Tracked files (git):** 113 at baseline; 127 after audit docs/CI/scripts (see final tree).
 
 **Total lines** in tracked `.ts/.tsx/.js/.mjs/.css/.html/.ps1`: ~15,391 (includes CSS/HTML; see validation for test command).
 
@@ -92,17 +92,19 @@ flowchart TB
 | `parser-debug/` | Only self-linked; backend API | Retain; document |
 | Team logos not in `TEAM` map | Extra files under `assets/logos/` | Retain (grid completeness) |
 
-All `client.ts` exports are referenced from components or hooks (strategy, profile, ML, sessions).
+**Second-pass removals (grep-verified, zero importers):** deprecated `PitStrategyCard.setEnabled`; unused export `DAMAGE_TINT_GRADIENT` in `car3d.js`; legacy prerace client helpers (`fetchPrerace`, `calculatePrerace`, `submitGameStrategy`) and associated TypeScript interfaces superseded by the planner API used in `PreRaceStrategyPage`. Backend routes are unchanged; only dead frontend wrappers were removed.
+
+Remaining `client.ts` exports are referenced from components or hooks.
 
 ### 3.3 Critical component protection
 
 | Component | Files | Review outcome |
 | --- | --- | --- |
 | Live telemetry render | `simulated.js` | Unchanged |
-| 3D car + track | `car3d.js` | Comment only |
+| 3D car + track | `car3d.js` | JSDoc fix; removed unused export only |
 | Radio | `race-radio.js` + tests | Unchanged |
-| Pit strategy card | `pit-strategy.js` | Unchanged |
-| Analytics API | `client.ts` | Unchanged |
+| Pit strategy card | `pit-strategy.js` | Removed dead `setEnabled` only |
+| Analytics API | `client.ts` | Removed unused prerace wrappers; planner calls unchanged |
 | Chart race events | `raceEvents.ts` | Unchanged; tests pass |
 
 ### 3.4 Repository organisation
@@ -128,9 +130,9 @@ See `DEPENDENCY_SECURITY.md`. Summary: lean runtime deps; transitive npm audit f
 
 | Metric | Baseline (`build-2.3`) | Final (`cleanup/build-2.3-audit`) |
 | --- | ---: | ---: |
-| Git-tracked files | 113 | 128 |
-| First-party source LOC (`.ts/.tsx/.js/.mjs`) | 11,581 | 11,581 |
-| Removed source files | — | 0 |
+| Git-tracked files | 113 | 127 |
+| First-party source LOC (`.ts/.tsx/.js/.mjs`) | 11,581 | 11,492 |
+| Removed source files | — | 0 (symbols removed inside files) |
 | Removed npm dependencies | — | 0 |
 | Automated tests pass | 43/43 | 43/43 |
 | GitHub Actions CI | none | 1 workflow |
@@ -141,9 +143,10 @@ See `DEPENDENCY_SECURITY.md`. Summary: lean runtime deps; transitive npm audit f
 
 | Category | Changes |
 | --- | --- |
-| CI / DX | `.github/workflows/ci.yml`, root `package.json`, `analytics-dashboard` `test` + `typecheck` scripts |
-| Documentation | `docs/audit/*` (deliverables 1–12) |
-| Comments / markup | `car3d.js` comment; `parser-debug` nav dedup |
+| CI / DX | `.github/workflows/ci.yml`, root `package.json` (+ `engines.node`), `analytics-dashboard` `test` + `typecheck` scripts |
+| Documentation | `docs/audit/*` (deliverables 1–12); self-review + external review section |
+| Dead code | `client.ts` prerace wrappers; `pit-strategy.setEnabled`; `DAMAGE_TINT_GRADIENT` export; narrowed `export` on module-private helpers |
+| Comments / markup | `car3d.js` JSDoc; `parser-debug` nav dedup |
 
 **Explicitly not implemented** (proposals only): dependency upgrades, bundle splitting, deleting unused PNG/SVG/GLB, renaming `Madring.png`, ESLint introduction, E2E Playwright.
 

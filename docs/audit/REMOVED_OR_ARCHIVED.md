@@ -2,32 +2,37 @@
 
 ## Removed source files
 
-**None.** No first-party source files were deleted on the cleanup branch. Feature-freeze rules required preserving runtime behaviour and academic artefacts.
+**None.** No paths deleted from git. Cleanup removed **unreferenced symbols** inside existing files (see `SIMPLIFICATIONS.md`).
 
-## Files added (documentation and tooling only)
+## Files added (documentation and tooling)
 
 | Path | Purpose |
 | --- | --- |
-| `docs/audit/*` | Audit deliverables (this freeze) |
-| `package.json` (repo root) | Aggregates `npm test`, `typecheck`, and `build:analytics` |
-| `.github/workflows/ci.yml` | Automated validation on pull requests |
+| `docs/audit/*` | Audit deliverables |
+| `package.json` (repo root) | `npm test`, `typecheck`, `build:analytics`, `engines.node` |
+| `.github/workflows/ci.yml` | CI on Node 22 |
 
-These additions do not alter runtime UI or API client contracts.
+## Removed / narrowed code (not separate files)
+
+| Kind | Count | Detail |
+| --- | ---: | --- |
+| Dead methods | 1 | `PitStrategyCard.setEnabled` |
+| Dead API client functions | 3 | Legacy prerace fetch/post helpers |
+| Dead type definitions | 4 interfaces | Prerace* types tied to removed helpers |
+| Dead exports | 4 | `DAMAGE_TINT_GRADIENT`; narrowed exports on 3 module-private symbols |
 
 ## Unreferenced static assets (retained, not archived)
 
-Evidence: repository-wide reference search at baseline; no imports, URLs, or CSS references found.
-
 | Asset group | Files | Notes |
 | --- | --- | --- |
-| `TrackImages/*.png` | 24 circuit images | Not wired in live or analytics UI; likely prepared for future track picker / report figures. **Kept** for academic submission. |
-| `assets/f1-better-telemetry/**` | 7 SVGs | Legacy telemetry icon set; superseded by in-app SVG/CSS in race control. **Kept** pending owner decision to move to `docs/archive/`. |
-| `3dModel/fia_f1_2026_car.glb` | 1 GLB | Runtime uses `fia_f1_2026_car_opt.glb` only. Full-resolution mesh retained as modelling reference. |
+| `TrackImages/*.png` | 24 | Not wired in UI; kept for academic submission |
+| `assets/f1-better-telemetry/**` | 7 | Legacy SVG set |
+| `3dModel/fia_f1_2026_car.glb` | 1 | Runtime uses `_opt` variant |
 
 ## Dependencies removed
 
-**None.** All declared `analytics-dashboard` dependencies remain at baseline versions.
+**None.**
 
 ## Dependencies added
 
-**None** (only npm `scripts`; no new packages).
+**None** (scripts and `engines` metadata only).

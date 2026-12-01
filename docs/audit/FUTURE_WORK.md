@@ -13,4 +13,5 @@ Items excluded from the feature freeze but useful for the Bachelor report **Futu
 | FW-FE-07 | E2E tests | Playwright against mock backend | Regression safety | Only unit tests today | New infra, not freeze scope |
 | FW-FE-08 | npm audit | Upgrade devDependencies clearing 7 advisories | Supply chain hygiene | Documented in audit | Version churn before deadline |
 | FW-FE-09 | Cross-browser | Formal Safari / Firefox QA on WebGL race control | Examiner laptops vary | Manual testing ad hoc | Time-boxed |
-| FW-FE-10 | `parser-debug` | Document in root README nav | Discoverability | Linked from audit only | Minor doc |
+| FW-FE-10 | `parser-debug` | Document in root README nav | Discoverability | **Done** (README layout + Tests sections, PR #18) | — |
+| FW-FE-11 | `api/client.ts` | Restore thin wrappers for `/api/race-engineer/prerace*` if a standalone prerace page is needed | Legacy backend routes still exist | Removed as dead code in deep pass | Would duplicate `PreRaceStrategyPage` planner flow |
