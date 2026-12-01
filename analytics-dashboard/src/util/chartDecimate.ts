@@ -1,7 +1,7 @@
 import type { TSPoint } from "../types";
 
 /** Roughly one point per horizontal pixel of a wide chart; SVG cost grows with point count. */
-export const DISPLAY_MAX = 1600;
+const DISPLAY_MAX = 1600;
 
 function isGapRow(p: TSPoint): boolean {
   for (const [k, v] of Object.entries(p)) {

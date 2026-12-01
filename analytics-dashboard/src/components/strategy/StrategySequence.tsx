@@ -8,7 +8,7 @@ import wetPng from "../../../../Tyres_type/Wet.png";
 export type TyreRole = "Soft" | "Medium" | "Hard" | "Intermediate" | "Wet";
 
 /** Same colours as the live page (car3d.js COMPOUND_HEX). */
-export const ROLE_COLOR: Record<TyreRole, string> = {
+const ROLE_COLOR: Record<TyreRole, string> = {
   Soft: "#e10600",
   Medium: "#ffd200",
   Hard: "#f4f5f7",

@@ -7,7 +7,7 @@ export type PanelDelta =
   | { kind: "none"; detail?: string }
   | { kind: "result"; verdict: string; deltaMs: number };
 
-export function deltaWording(verdict: string, deltaMs: number): { text: string; tone: string } {
+function deltaWording(verdict: string, deltaMs: number): { text: string; tone: string } {
   const value = `${Math.abs(deltaMs / 1000).toFixed(3)} s`;
   if (verdict === "faster") return { text: `Faster by ${value}`, tone: "faster" };
   if (verdict === "slower") return { text: `Slower by ${value}`, tone: "slower" };

@@ -2,7 +2,7 @@
  * car3d.js — fixed-camera 3D car for the race control view.
  *
  *   const car = new RaceCar3D(canvas);
- *   await car.load("../3dModel/fia_f1_2026_car.glb");
+ *   await car.load("../3dModel/fia_f1_2026_car_opt.glb");
  *   car.update({ tyreWear: { FL: 24, ... }, damage: { frontWingR: 32, ... }, speed: 284, compound: 16 });
  *
  * Any damage value that increases triggers a camera fly-in to that part, a glow pulse,
@@ -138,7 +138,6 @@ const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
 
 export const WEAR_GRADIENT = WEAR_STOPS;
 export const DAMAGE_GRADIENT = DAMAGE_STOPS;
-export const DAMAGE_TINT_GRADIENT = DAMAGE_TINT_STOPS;
 export function gradientCss(stops, value) {
   return `#${gradient(stops, value).getHexString()}`;
 }

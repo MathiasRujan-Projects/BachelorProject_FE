@@ -266,11 +266,6 @@ export class PitStrategyCard {
     }
   }
 
-  /** @deprecated use setMode. Kept so a live/off switch cannot leave the demo plan on screen. */
-  setEnabled(on) {
-    this.setMode(on ? "live" : "off");
-  }
-
   /** Called from the render loop. Cheap unless the session or the fitted tyre changed. */
   setLive({ session, visualId, lap }) {
     if (this.mode !== "live" || this.fixture) return;
