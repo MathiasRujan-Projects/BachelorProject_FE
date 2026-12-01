@@ -1,110 +1,166 @@
-# F1 26 Race Engineer — Frontend
+# F1 26 Personal AI Race Engineer (frontend)
 
-Browser views for the [F1 26 AI Race Engineer](https://github.com/Tiaszz-03/BachelorProject_BE). One page is the live race control view. The other is the post-session analytics dashboard.
+Browser surfaces for the academic race-engineer system: **live race control** (timing, 3D car, radio playback) and a **post-session analytics dashboard** (telemetry charts, sessions, ML readiness, driver profile, pre-race strategy planner UI).
 
-This is an academic prototype. Charts and profile numbers describe stored telemetry. They are not a pit instruction.
+Charts and profile numbers describe **stored telemetry**. They are **not** a pit instruction. Phase 5 box authority lives in the [backend](https://github.com/Tiaszz-03/BachelorProject_BE).
 
-[Backend](https://github.com/Tiaszz-03/BachelorProject_BE) · [Radio library](https://github.com/Tiaszz-03/ElevenLabs-Radio)
+**Related:** [Backend](https://github.com/Tiaszz-03/BachelorProject_BE) (cleanup: [`cleanup/build-2.3-audit`](https://github.com/Tiaszz-03/BachelorProject_BE/tree/cleanup/build-2.3-audit)) · [ElevenLabs-Radio clips](https://github.com/Tiaszz-03/ElevenLabs-Radio)
 
-## Overview
+## What this repository does
 
-The live view is a static page. It opens a WebSocket to the backend and plays radio WAVs that the backend renders from recorded clips. The analytics app is a React and Vite project. Its production build is served from `analytics/`.
-
-| View | Address | What it shows |
+| Surface | URL (default host) | Responsibility |
 | --- | --- | --- |
-| Race control | `/simulated_final/` | Live car, timing, and radio |
-| Analytics | `/analytics/` | Charts, sessions, ML readiness, driver profile |
+| **Live race control** | `http://localhost:5173/simulated_final/` | WebSocket telemetry, 3D car + track, pit-strategy card, team radio UI |
+| **Analytics dashboard** | `http://localhost:5173/analytics/` | React app: charts, sessions, ML readiness, profile, strategy planner |
+| **Parser debug** (dev) | `http://localhost:5173/parser-debug/` | UDP field inspector when backend exposes `/api/parser-debug` |
+| **Root redirect** | `http://localhost:5173/` | `index.html` → race control |
 
-## Features
+| Concern | Where |
+| --- | --- |
+| Radio WAV playback, speaker claims | [`race-radio.js`](race-radio.js) (loaded by race control) |
+| 3D car, wear/damage visualisation | [`simulated_final/car3d.js`](simulated_final/car3d.js), GLB under [`3dModel/`](3dModel/) |
+| Track map + timing UI | [`simulated_final/simulated.js`](simulated_final/simulated.js) |
+| Demo pit plan card | [`simulated_final/pit-strategy.js`](simulated_final/pit-strategy.js) |
+| Analytics API client | [`analytics-dashboard/src/api/client.ts`](analytics-dashboard/src/api/client.ts) |
+| Regression tests | [`race-radio.test.js`](race-radio.test.js), [`analytics-dashboard/raceEvents.coalesce.test.mjs`](analytics-dashboard/raceEvents.coalesce.test.mjs) |
 
-- Race control reads the live backend snapshot and plays `lap_radio`, damage, and track clips through `POST /api/radio/render`.
-- Charts for throttle and brake, lap comparison, the track map, and the chase map.
-- Session list with circuit, sample count, and a delete action.
-- Weather summary on a stored session.
-- ML readiness checks for a session and for the stored corpus.
-- Driver profile, engineer preferences, radio-button binding, and the personalised model panel: calibrate, select, and activate.
-
-The dashboard does not export a file. Session data stays in the API responses. The Profile page stores Hold or Toggle to Talk, the wheel button, and the open and close sounds with the driver preferences. The voice-talkback process applies them. The dashboard does not capture the microphone itself.
-
-## Architecture
+## Architecture (frozen build 2.3)
 
 ```mermaid
 flowchart LR
-  Game[F1 26] -->|UDP| Api[Backend]
-  Api --> Pg[(PostgreSQL)]
-  Api -->|WebSocket| Live[Race control]
-  Api -->|REST| Dash[Analytics dashboard]
-  Live -->|clip plan| Radio[Radio render]
-  Radio --> Wav[WAV playback]
+  Game[F1 26] -->|UDP| Be[Backend :8000]
+  Be -->|WebSocket| Live[Race control]
+  Be -->|REST| Dash[Analytics]
+  Live -->|POST /api/radio/render| Be
+  Live --> Radio[race-radio.js WAV playback]
 ```
 
-The browser never calls ElevenLabs. Speech is rendered by the backend. Push-to-talk on the desktop is a separate process. It is not a control on these pages.
+- The browser **does not** call ElevenLabs or OpenAI. Speech is rendered on the backend.
+- **Push-to-talk** is a separate backend desktop process; the dashboard only stores PTT preferences.
+- Production analytics uses absolute API base `http://127.0.0.1:8000` when not on the Vite dev proxy; see `VITE_API_URL` in [`analytics-dashboard/src/api/client.ts`](analytics-dashboard/src/api/client.ts).
 
-## Technology
+## Repository map
 
-| Piece | Role |
+Tracked layout on audit branch `cleanup/build-2.3-audit`. Full listing: [`docs/audit/REPOSITORY_TREES.md`](docs/audit/REPOSITORY_TREES.md).
+
+```text
+index.html                 redirect to race control
+simulated_final/           live race control (HTML, CSS, ES modules)
+race-radio.js              shared radio playback (race control)
+3dModel/                   GLB car + Monza track mesh for WebGL
+analytics-dashboard/       React 18 + TypeScript + Vite source
+analytics/                 production build output (gitignored; npm run build)
+parser-debug/              optional parser field viewer (static)
+assets/                    team logos, steering wheel, legacy SVG set
+TrackImages/               circuit PNGs (not wired in UI; academic assets)
+Tyres_type/                compound icons (analytics + live UI)
+start-dev.ps1              Python http.server on :5173; builds analytics if missing
+package.json               npm test / typecheck / build:analytics aggregators
+docs/audit/                build 2.3 audit bundle
+docs/LOCAL_WORKSPACE.md    caches, editor excludes, cross-repo notes
+.github/workflows/ci.yml   Node 22: typecheck, 43 tests, vite build
+```
+
+### Analytics dashboard views
+
+Hash routes in [`analytics-dashboard/src/App.tsx`](analytics-dashboard/src/App.tsx):
+
+| Hash | Page |
 | --- | --- |
-| Static HTML and JavaScript | Race control, including `race-radio.js` |
-| React 18 and Vite 6 | Analytics source in `analytics-dashboard/` |
-| Recharts | Session charts |
-| TypeScript | Analytics source |
+| `#/` (default) | Session charts, lap compare, track map |
+| `#/ml` | ML readiness (session + corpus) |
+| `#/sessions` | Session list / delete |
+| `#/profile` | Driver profile, PTT settings, personalised model |
+| `#/strategy` | Pre-race strategy planner (planner API) |
+
+## Prerequisites
+
+| Requirement | Version / note |
+| --- | --- |
+| **Node.js** | **22+** (root `package.json` `engines`; CI uses 22) |
+| **Python** | 3.x for `python -m http.server` (`start-dev.ps1`) |
+| **Backend** | [BachelorProject_BE](https://github.com/Tiaszz-03/BachelorProject_BE) on **port 8000** |
+| **Network (race control)** | jsDelivr CDN for Three.js **0.165.0**; Google Fonts (Titillium Web, JetBrains Mono) |
+
+### External CDN and fonts (race control)
+
+From [`simulated_final/index.html`](simulated_final/index.html):
+
+- `https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js`
+- `https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/` (GLTFLoader, BufferGeometryUtils)
+- `https://fonts.googleapis.com/css2?family=Titillium+Web...&family=JetBrains+Mono...`
+
+Analytics dev server (`npm run dev`, port **5174**) proxies API paths to `http://127.0.0.1:8000` per [`analytics-dashboard/vite.config.ts`](analytics-dashboard/vite.config.ts).
 
 ## Installation
 
-Race control needs Python only as a static file server. Analytics needs Node.
-
-```powershell
+```bash
 cd analytics-dashboard
-npm install
+npm ci
 npm run build
 ```
 
-The build writes `../analytics/`. `start-dev.ps1` runs that build when `analytics/index.html` is missing.
-
-## Quick start
-
-Start the backend first, on port 8000. Then, from this directory:
+Build writes to `../analytics/` (gitignored). On Windows, from repo root:
 
 ```powershell
 .\start-dev.ps1
 ```
 
-Open `http://localhost:5173`. The root page redirects to `/simulated_final/`. Analytics is `http://localhost:5173/analytics/`.
+builds analytics automatically when `analytics/index.html` is missing.
 
-Hot reload for the dashboard:
+## Launch
 
-```powershell
-cd analytics-dashboard
-npm run dev
+| Mode | Command | URLs |
+| --- | --- | --- |
+| **Exhibitor default** | Backend first, then `.\start-dev.ps1` | Race control `:5173/simulated_final/`, analytics `:5173/analytics/` |
+| **Analytics hot reload** | `cd analytics-dashboard && npm run dev` | Vite `:5174` with API proxy to `:8000` |
+
+Race control API constants: `http://localhost:8000`, WebSocket `ws://localhost:8000/ws` in [`simulated_final/simulated.js`](simulated_final/simulated.js).
+
+## Testing and build
+
+From **repository root** (Node 22+):
+
+```bash
+npm test                 # 40 radio + 3 raceEvents tests
+npm run typecheck        # analytics-dashboard tsc --noEmit
+npm run build:analytics  # npm ci + vite build → analytics/
 ```
 
-That server is port 5174 and proxies API calls to `http://127.0.0.1:8000`.
+CI (see [`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the same on pull requests.
 
-## Layout
+## Radio communication (browser role)
 
-```text
-index.html                 redirect to the live view
-simulated_final/           race control
-3dModel/                   car model used by race control
-analytics-dashboard/       React source
-analytics/                 built dashboard
-start-dev.ps1              static server on port 5173
-```
+[`race-radio.js`](race-radio.js) polls the backend feed, claims speakers, renders clips via `POST /api/radio/render`, and plays talkback with ordering rules covered by **40** unit tests. Unknown kinds with priority ≥ 30 may play; automatic lines never use the OS speech synthesis voice (tests enforce this).
 
-## Limitations
+## Backend integration summary
 
-- Radio playback depends on the backend and on the recorded clips. A missing clip is silence, not a spoken fallback in the browser.
-- The desktop push-to-talk button is not part of this UI. Use the backend talkback process.
-- Shadow strategy is not drawn as an operational pit call.
-- No screenshot is stored in this repository. The pages above are the ones the source implements.
-
-## Bachelor project
-
-This repository is the part an examiner can look at without reading the strategy code. The live page is the driver's radio. The analytics page is the record of what the car did and of the personalised model. Decisions stay in the [backend](https://github.com/Tiaszz-03/BachelorProject_BE).
-
-## Related repositories
-
-| Repository | What it holds |
+| Client | Typical endpoints |
 | --- | --- |
-| [BachelorProject_BE](https://github.com/Tiaszz-03/BachelorProject_BE) | Telemetry, Phase 5 decisions, talkback |
-| [ElevenLabs-Radio](https://github.com/Tiaszz-03/ElevenLabs-Radio) | Source recordings the backend turns into WAV |
+| Race control | **`WebSocket` `ws://localhost:8000/ws`** for live frames ([`simulated.js`](simulated_final/simulated.js)); REST `/api/radio/*`, `/api/race-engineer/test-race`, pit brief when live |
+| Analytics | `/api/*`, `/sessions`, `/session`, `/ml-readiness` via `client.ts`; **`GET /telemetry`** only on the **Vite dev proxy** ([`vite.config.ts`](analytics-dashboard/vite.config.ts), port 5174) |
+| Parser debug | `GET /api/parser-debug` |
+
+Do not change these contracts in the frontend during feature freeze without a coordinated backend release.
+
+## Further documentation
+
+| Document | Content |
+| --- | --- |
+| [`docs/audit/AUDIT_REPORT.md`](docs/audit/AUDIT_REPORT.md) | Build 2.3 cleanup audit index |
+| [`docs/audit/FUTURE_WORK.md`](docs/audit/FUTURE_WORK.md) | Ideas **not** in freeze |
+| [`docs/audit/KNOWN_ISSUES.md`](docs/audit/KNOWN_ISSUES.md) | Limitations and tooling notes |
+| [`docs/audit/SUBMISSION_READINESS.md`](docs/audit/SUBMISSION_READINESS.md) | Merge-readiness verdict |
+| [`docs/LOCAL_WORKSPACE.md`](docs/LOCAL_WORKSPACE.md) | `analytics/`, `node_modules`, editor excludes |
+
+## Implemented vs limitations vs Future Work
+
+**Implemented (submission scope):** Live race control with demo/live/test sources, WebGL car and track, browser radio playback, full analytics dashboard views listed above, 43 automated frontend tests.
+
+**Known limitations:** Radio silence when clips missing; no in-browser PTT; shadow/operational pit calls not presented as live box authority; analytics bundle ~660 kB; Three.js and fonts require network on first load — details in [`docs/audit/KNOWN_ISSUES.md`](docs/audit/KNOWN_ISSUES.md).
+
+**Future Work:** [`docs/audit/FUTURE_WORK.md`](docs/audit/FUTURE_WORK.md) — not implemented during feature freeze.
+
+## Bachelor project context
+
+Frontend frozen at tag **build-2.3**. Cleanup and examiner-facing docs are on branch `cleanup/build-2.3-audit` ([#18](https://github.com/Tiaszz-03/BachelorProject_FE/pull/18) → `feature/race-engineer-ui-baseline`). Strategy and Phase 5 logic remain in the [backend](https://github.com/Tiaszz-03/BachelorProject_BE/tree/cleanup/build-2.3-audit).
