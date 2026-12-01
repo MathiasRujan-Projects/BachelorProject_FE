@@ -14,7 +14,7 @@
 | --- | --- | --- |
 | 1 | Comprehensive codebase audit | This file (§§2–5) |
 | 2 | Cleaned repository on dedicated branch | `cleanup/build-2.3-audit` |
-| 3 | Original and revised directory trees | `DIRECTORY_TREE_BASELINE.txt`, `DIRECTORY_TREE_FINAL.txt` |
+| 3 | Original and revised directory trees | `REPOSITORY_TREES.md`, `DIRECTORY_TREE_BASELINE.txt`, `DIRECTORY_TREE_FINAL.txt` |
 | 4 | Removed or archived files | `REMOVED_OR_ARCHIVED.md` |
 | 5 | Simplified implementations | `SIMPLIFICATIONS.md` |
 | 6 | Comment and documentation improvements | `COMMENT_DOC_CHANGES.md` |
@@ -23,7 +23,7 @@
 | 9 | Independent review | `INDEPENDENT_REVIEW.md` |
 | 10 | Future Work register | `FUTURE_WORK.md` |
 | 11 | Known issues and limitations | `KNOWN_ISSUES.md` |
-| 12 | Academic readiness | `ACADEMIC_READINESS.md` |
+| 12 | Academic readiness | `SUBMISSION_READINESS.md` (see also `ACADEMIC_READINESS.md`) |
 | 13 | Pull request | Owner inspects; not merged by agent |
 
 ---
@@ -65,7 +65,7 @@ flowchart TB
 | Root tests | `race-radio.test.js` | Characterisation | ~1,707 (test file) |
 | **First-party source total** | | | **~11,581** |
 
-**Tracked files (git):** 113 at baseline; 127 after audit docs/CI/scripts (see final tree).
+**Tracked files (git):** 113 at baseline; 131 after audit, CI, presentation pass (see [`REPOSITORY_TREES.md`](REPOSITORY_TREES.md)).
 
 **Total lines** in tracked `.ts/.tsx/.js/.mjs/.css/.html/.ps1`: ~15,301 (includes CSS/HTML; measured `git ls-files` + `wc -l` on cleanup branch).
 
@@ -130,7 +130,7 @@ See `DEPENDENCY_SECURITY.md`. Summary: lean runtime deps; transitive npm audit f
 
 | Metric | Baseline (`build-2.3`) | Final (`cleanup/build-2.3-audit`) |
 | --- | ---: | ---: |
-| Git-tracked files | 113 | 127 |
+| Git-tracked files | 113 | 131 |
 | First-party source LOC (`.ts/.tsx/.js/.mjs`) | 11,581 | 11,492 |
 | Removed source files | — | 0 (symbols removed inside files) |
 | Removed npm dependencies | — | 0 |

@@ -63,6 +63,16 @@ A **separate read-only agent** reviewed the deep-pass commits on PR #18.
 
 No additional nits beyond documentation alignment were cited at this SHA.
 
+## External independent review — academic presentation pass
+
+**Assigned for owner:** a separate read-only reviewer should inspect the presentation-pass diff (README, `docs/`, `.vscode/settings.json` only) and confirm:
+
+- Zero executable file changes and unchanged bundle hash `f1899e4c7d38cbec71546d3216e0ced69a697bad34bb648d7238d0d410d787de`
+- README cross-links and terminology match backend `cleanup/build-2.3-audit`
+- npm audit table matches `npm audit` output locally
+
+Implementer's presentation pass commits are listed in `VALIDATION_RESULTS.md` § Academic presentation pass.
+
 ## Residual risk
 
 Owner should still spot-check race control with backend attached; no Playwright coverage in repo.

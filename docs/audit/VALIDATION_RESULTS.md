@@ -47,3 +47,18 @@ No ESLint or Prettier configuration exists in the repository. No before/after st
 
 Baseline: no GitHub Actions workflow in the repository.  
 Final: `.github/workflows/ci.yml` runs typecheck, both test suites, and analytics production build on Node 22.
+
+## Academic presentation pass (docs-only)
+
+Recorded without committing helper scripts.
+
+| Check | Result |
+| --- | --- |
+| **Executable diff** vs `e87b6010` | No changes under `*.js`, `*.ts`, `*.tsx`, `*.mjs`, `*.css`, `*.html` except none expected |
+| **Production bundle** | `analytics/assets/index-Cp3jXYbu.js` SHA-256 `f1899e4c7d38cbec71546d3216e0ced69a697bad34bb648d7238d0d410d787de` (unchanged; rebuild not required for doc pass) |
+| **Tests** | `npm test` → 43/43 (run at push) |
+| **README link check** | All relative `README.md` links resolve on disk (0 broken) |
+| **Secrets scan** | No `sk-`, `API_KEY=`, or tracked `.env` files; localhost URL literals only |
+| **npm audit exposure** | 7 advisories documented in `DEPENDENCY_SECURITY.md` (dev/build only) |
+
+Files touched in presentation pass: `README.md`, `docs/LOCAL_WORKSPACE.md`, `.vscode/settings.json`, `docs/audit/*` (metrics, trees, readiness).

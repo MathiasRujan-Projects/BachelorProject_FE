@@ -1,5 +1,7 @@
 # Academic submission readiness assessment (frontend)
 
+> Superseded for merge verdict by [`SUBMISSION_READINESS.md`](SUBMISSION_READINESS.md) (aligned with backend PR #111). This file retains the original assessment narrative.
+
 **Verdict: Ready for examiner review** with the documented build step for analytics.
 
 ## Strengths

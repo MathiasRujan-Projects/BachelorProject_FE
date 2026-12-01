@@ -1,6 +1,6 @@
-# Repository tree at cleanup/build-2.3-audit
-# Tracked file count: 127
-# Generated: 2026-12-01 (deep pass)
+# Repository tree at cleanup/build-2.3-audit (presentation pass)
+# Tracked file count: 131
+# 2026-12-01
 
 3dModel/fia_f1_2026_car.glb
 3dModel/fia_f1_2026_car_opt.glb
@@ -83,8 +83,11 @@ docs/audit/FUTURE_WORK.md
 docs/audit/INDEPENDENT_REVIEW.md
 docs/audit/KNOWN_ISSUES.md
 docs/audit/REMOVED_OR_ARCHIVED.md
+docs/audit/REPOSITORY_TREES.md
 docs/audit/SIMPLIFICATIONS.md
+docs/audit/SUBMISSION_READINESS.md
 docs/audit/VALIDATION_RESULTS.md
+docs/LOCAL_WORKSPACE.md
 .github/workflows/ci.yml
 .gitignore
 index.html
@@ -129,3 +132,4 @@ Tyres_type/Intermediate.png
 Tyres_type/Medium.png
 Tyres_type/Soft.png
 Tyres_type/Wet.png
+.vscode/settings.json

@@ -1,0 +1,17 @@
+{
+  "files.exclude": {
+    "**/node_modules": true,
+    "**/analytics-dashboard/dist": true,
+    "analytics": true
+  },
+  "search.exclude": {
+    "**/node_modules": true,
+    "**/analytics-dashboard/dist": true,
+    "analytics": true
+  },
+  "files.watcherExclude": {
+    "**/node_modules/**": true,
+    "**/analytics-dashboard/dist/**": true,
+    "analytics/**": true
+  }
+}
