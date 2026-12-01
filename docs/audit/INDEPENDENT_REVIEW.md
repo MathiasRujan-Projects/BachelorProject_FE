@@ -63,15 +63,30 @@ A **separate read-only agent** reviewed the deep-pass commits on PR #18.
 
 No additional nits beyond documentation alignment were cited at this SHA.
 
-## External independent review — academic presentation pass
+## External independent review — presentation pass (`9d5d15495b6bd41bb1143cff3b332ce639d57030`)
 
-**Assigned for owner:** a separate read-only reviewer should inspect the presentation-pass diff (README, `docs/`, `.vscode/settings.json` only) and confirm:
+**Reviewer:** agent `bc-104836a1` (read-only).
 
-- Zero executable file changes and unchanged bundle hash `f1899e4c7d38cbec71546d3216e0ced69a697bad34bb648d7238d0d410d787de`
-- README cross-links and terminology match backend `cleanup/build-2.3-audit`
-- npm audit table matches `npm audit` output locally
+| Field | Value |
+| --- | --- |
+| Verdict | **READY WITH NITS** |
+| Blockers | None |
+| Diff scope | **11 files** — `README.md`, `docs/`, `.vscode/settings.json` only |
+| Bundle | `analytics/assets/index-Cp3jXYbu.js` SHA-256 `f1899e4c7d38cbec71546d3216e0ced69a697bad34bb648d7238d0d410d787de` — identical to baseline |
+| Tests | 43/43 |
+| npm audit | 7 advisories (1 low, 1 moderate, 5 high); all dev/build-only per `DEPENDENCY_SECURITY.md` |
+| README links | 0 broken |
+| Tracked files | 131 |
+| CI | Green |
 
-Implementer's presentation pass commits are listed in `VALIDATION_RESULTS.md` § Academic presentation pass.
+### Nits and resolution
+
+| Nit | Resolution |
+| --- | --- |
+| README backend table implied race control uses `GET /telemetry` for live data; live transport is **`WebSocket` `ws://localhost:8000/ws`** (`simulated.js`); `GET /telemetry` is only the analytics Vite dev proxy (`vite.config.ts`) | **Fixed** in `README.md` § Backend integration summary |
+| `INDEPENDENT_REVIEW.md` still had a placeholder “assign reviewer” section instead of recording the presentation-pass outcome | **Fixed** — this section |
+| `SUBMISSION_READINESS.md` merge verdict read as an unconditional agent sign-off | **Fixed** — labelled implementer assessment + independent confirmation; owner smoke test still required |
+| `VALIDATION_RESULTS.md` bundle identity cited through `1438853c` only | **Fixed** — `9d5d154` re-verification noted |
 
 ## Residual risk
 

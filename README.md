@@ -137,8 +137,8 @@ CI (see [`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the same on
 
 | Client | Typical endpoints |
 | --- | --- |
-| Race control | `GET /telemetry` (WS), `/api/radio/*`, `/api/race-engineer/test-race`, pit brief when live |
-| Analytics | `/api/*`, `/sessions`, `/session`, `/ml-readiness`, `/telemetry` (see `client.ts`) |
+| Race control | **`WebSocket` `ws://localhost:8000/ws`** for live frames ([`simulated.js`](simulated_final/simulated.js)); REST `/api/radio/*`, `/api/race-engineer/test-race`, pit brief when live |
+| Analytics | `/api/*`, `/sessions`, `/session`, `/ml-readiness` via `client.ts`; **`GET /telemetry`** only on the **Vite dev proxy** ([`vite.config.ts`](analytics-dashboard/vite.config.ts), port 5174) |
 | Parser debug | `GET /api/parser-debug` |
 
 Do not change these contracts in the frontend during feature freeze without a coordinated backend release.
