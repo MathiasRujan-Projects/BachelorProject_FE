@@ -1,0 +1,113 @@
+/* MIT License — vendored from @dpawlikowski/liquid-glass (https://github.com/dpawlikowski/liquid-glass) */
+
+@property --lg-sheen-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 135deg;
+}
+
+@property --lg-opacity {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0.06;
+}
+
+.liquid-glass-filter-root {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+:root {
+  --lg-filter:          url("#liquid-glass-filter");
+  --lg-blur:            18px;
+  --lg-saturate:        160%;
+  --lg-opacity:         0.06;
+  --lg-radius:          24px;
+  --lg-border-opacity:  0.42;
+  --lg-tint:            255 255 255;
+  --lg-shadow:          0 10px 28px rgba(0, 0, 0, 0.55);
+  --lg-edge-red:        rgb(255 86 116 / 0.42);
+  --lg-edge-cyan:       rgb(54 226 255 / 0.38);
+}
+
+.liquid-glass {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: var(--lg-radius);
+  background: rgba(10, 15, 22, 0.8);
+  border: 1px solid rgb(var(--lg-tint, 255 255 255) / 0.42);
+  box-shadow: var(--lg-shadow);
+
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate));
+          backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate));
+}
+
+.liquid-glass::before,
+.liquid-glass::after {
+  position: absolute;
+  pointer-events: none;
+  content: "";
+  inset: 0;
+  border-radius: inherit;
+}
+
+.liquid-glass::before {
+  z-index: -1;
+  background:
+    radial-gradient(ellipse 118% 96% at 50% 48%, rgba(8, 12, 18, 0.08) 0%, transparent 62%),
+    radial-gradient(ellipse 105% 92% at 50% 100%, rgb(var(--lg-tint) / 0.08), transparent 64%),
+    radial-gradient(ellipse 92% 80% at 0% 0%, rgb(var(--lg-tint) / 0.06), transparent 52%),
+    radial-gradient(ellipse 92% 80% at 100% 0%, rgb(var(--lg-tint) / 0.06), transparent 52%);
+  opacity: var(--lg-opacity, 0.06);
+}
+
+.liquid-glass::after {
+  z-index: 3;
+  mix-blend-mode: normal;
+  box-shadow: none;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.08) 0%, transparent 42%);
+}
+
+.liquid-glass__content {
+  position: relative;
+  z-index: 2;
+}
+
+@supports (backdrop-filter: url("#liquid-glass-filter")) or (-webkit-backdrop-filter: url("#liquid-glass-filter")) {
+  .liquid-glass:not(.liquid-glass--simple):not(.liquid-glass--no-filter) {
+    -webkit-backdrop-filter: var(--lg-filter) blur(var(--lg-blur)) saturate(var(--lg-saturate));
+            backdrop-filter: var(--lg-filter) blur(var(--lg-blur)) saturate(var(--lg-saturate));
+  }
+}
+
+.liquid-glass--simple {
+  filter: none;
+}
+
+.liquid-glass--no-filter {
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate));
+          backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate));
+  filter: none;
+}
+
+.liquid-glass--subtle {
+  --lg-border-opacity: 0.32;
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .liquid-glass {
+    background: rgba(10, 15, 22, 0.88);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liquid-glass,
+  .liquid-glass *,
+  .liquid-glass-filter-root * {
+    animation: none !important;
+  }
+}

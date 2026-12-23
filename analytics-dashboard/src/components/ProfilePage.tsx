@@ -5,6 +5,8 @@ import { formatSessionDate } from "../util/format";
 import { AppShell } from "./AppShell";
 import { Panel, SectionHead, Stat } from "./Panel";
 import { PersonalizedDriverModelPanel } from "./PersonalizedDriverModelPanel";
+import { RadioSettings } from "./RadioSettings";
+import { RaceEngineerStatus } from "./RaceEngineerStatus";
 
 const DIM_LABEL: Record<DnaDimensionId, string> = {
   aggressiveness: "Aggressiveness",
@@ -300,6 +302,18 @@ export function ProfilePage() {
       </Panel>
 
       <PersonalizedDriverModelPanel selectedUids={selectedEligible} races={races} />
+
+      <SectionHead
+        id="radio"
+        title="Race Engineer"
+        sub="Radio settings are stored on this profile and applied by the voice service. They do not change a pit call."
+      />
+      <Panel title="Radio settings" hint="Register a steering-wheel button here. The keyboard fallback stays available if the wheel drops out.">
+        <RadioSettings />
+      </Panel>
+      <Panel title="Live race state" hint="Read-only. It refreshes every few seconds and does not score a lap.">
+        <RaceEngineerStatus />
+      </Panel>
 
       <SectionHead title="Engineer preferences" sub="Stored locally. Status says whether the live engineer uses them." />
       <Panel title="Voice and radio" hint={preferences?.voice.detail}>

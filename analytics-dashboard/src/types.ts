@@ -252,7 +252,74 @@ export interface EngineerPreferences {
   voice: { value: string; allowed: string[]; status: string; detail: string };
   radio_style: { value: string; allowed: string[]; status: string; detail: string };
   push_to_talk: { enabled: boolean; status: string; detail: string };
+  radio_ptt?: RadioPttSettings;
   live_engineer_affected: boolean;
+  talkback_applied?: boolean;
+  talkback_pending?: boolean;
+}
+
+export interface RadioPttSettings {
+  configured: boolean;
+  mode: "hold" | "toggle" | string;
+  wheel_api: string;
+  wheel_index: number | null;
+  wheel_button: number | null;
+  wheel_name: string;
+  vendor_id: number | null;
+  product_id: number | null;
+  ptt_key: string;
+  feedback_open: boolean;
+  feedback_close: boolean;
+  record_timeout_s: number;
+  status?: string;
+  detail?: string;
+}
+
+export interface TalkbackDevice {
+  api: string;
+  index: number;
+  name: string;
+  display_name?: string;
+  vendor_id?: number | null;
+  product_id?: number | null;
+  buttons?: number;
+  down?: Array<number | string>;
+}
+
+export interface TalkbackStatus {
+  service: "online" | "offline" | string;
+  detail?: string;
+  mic_state?: "closed" | "recording" | "processing" | "responding" | string;
+  mode?: string;
+  wheel_connected?: boolean | null;
+  ptt_key?: string;
+  wheel_button?: number | null;
+  wheel_name?: string;
+  wheel_api?: string;
+  wheel_index?: number | null;
+  feedback_open?: boolean;
+  feedback_close?: boolean;
+  record_timeout_s?: number;
+  pending?: boolean;
+  devices?: TalkbackDevice[];
+  registration?: {
+    state: string;
+    remaining_s?: number | null;
+    button?: {
+      api: string;
+      index: number;
+      button: number;
+      name?: string;
+      display_name?: string;
+      vendor_id?: number | null;
+      product_id?: number | null;
+    } | null;
+    error?: string | null;
+  };
+  assets?: {
+    open?: { present?: boolean; filename?: string };
+    close?: { present?: boolean; filename?: string };
+  };
 }
 
 export interface PdmParameterBlock {

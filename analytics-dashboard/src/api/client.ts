@@ -13,6 +13,8 @@ import type {
   PdmRegistry,
   PdmSelected,
   PdmTraceRow,
+  RadioPttSettings,
+  TalkbackStatus,
 } from "../types";
 
 /**
@@ -139,6 +141,7 @@ export async function saveEngineerPreferences(payload: {
   voice?: string;
   radio_style?: string;
   push_to_talk?: boolean;
+  radio_ptt?: Partial<RadioPttSettings>;
 }): Promise<EngineerPreferences> {
   const res = await fetch(apiUrl("/api/profile/preferences"), {
     method: "PUT",
@@ -146,6 +149,44 @@ export async function saveEngineerPreferences(payload: {
     body: JSON.stringify(payload),
   });
   return parseJson<EngineerPreferences>(res);
+}
+
+export async function fetchTalkbackStatus(): Promise<TalkbackStatus> {
+  const res = await fetch(apiUrl("/api/talkback/status"));
+  return parseJson<TalkbackStatus>(res);
+}
+
+export async function fetchRaceEngineerLive(): Promise<Record<string, unknown>> {
+  const res = await fetch(apiUrl("/api/race-engineer/live-status"));
+  return parseJson<Record<string, unknown>>(res);
+}
+
+export async function startTalkbackRegistration(timeoutS = 15): Promise<TalkbackStatus["registration"] & { ok?: boolean; error?: string }> {
+  const res = await fetch(apiUrl("/api/talkback/register/start"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ timeout_s: timeoutS }),
+  });
+  return parseJson(res);
+}
+
+export async function cancelTalkbackRegistration(): Promise<void> {
+  const res = await fetch(apiUrl("/api/talkback/register/cancel"), { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+  await parseJson(res);
+}
+
+export async function finishTalkbackRegistration(): Promise<void> {
+  const res = await fetch(apiUrl("/api/talkback/register/finish"), { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+  await parseJson(res);
+}
+
+export async function previewTalkbackCue(which: "open" | "close"): Promise<{ ok: boolean; playback: string; error?: string | null }> {
+  const res = await fetch(apiUrl("/api/talkback/preview"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ which }),
+  });
+  return parseJson(res);
 }
 
 export async function fetchDriverModels(): Promise<PdmRegistry> {
@@ -200,5 +241,96 @@ export async function fetchDriverModelTraces(
 ): Promise<{ traces: PdmTraceRow[]; n: number }> {
   const q = new URLSearchParams({ session_uid: sessionUid, every: String(every) });
   const res = await fetch(apiUrl(`/api/profile/models/${encodeURIComponent(modelId)}/trace?${q}`));
+  return parseJson(res);
+}
+
+export async function fetchPlannerCatalog(): Promise<{
+  circuits: Array<{
+    track_id: number;
+    name: string;
+    full_laps: number | null;
+    distance_known: boolean;
+    in_prior: boolean;
+    presets: Record<string, { laps: number; also_accepted: number[]; note?: string | null }>;
+  }>;
+  default_pit_loss_ms: number;
+  time_basis_note: string;
+}> {
+  const res = await fetch(apiUrl("/api/race-engineer/prerace/catalog"));
+  return parseJson(res);
+}
+
+export async function optimizeStrategy(body: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const res = await fetch(apiUrl("/api/race-engineer/prerace/calculate"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  return parseJson(res);
+}
+
+export async function evaluateStrategy(body: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const res = await fetch(apiUrl("/api/race-engineer/prerace/evaluate"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  return parseJson(res);
+}
+
+export async function fetchLiveStrategy(): Promise<Record<string, unknown>> {
+  const res = await fetch(apiUrl("/api/race-engineer/prerace/live"));
+  return parseJson(res);
+}
+
+export async function fetchSavedStrategies(): Promise<{ strategies: Array<Record<string, unknown>> }> {
+  const res = await fetch(apiUrl("/api/race-engineer/prerace/library"));
+  return parseJson(res);
+}
+
+export async function fetchSavedStrategy(id: string): Promise<Record<string, unknown>> {
+  const res = await fetch(apiUrl(`/api/race-engineer/prerace/library/${id}`));
+  return parseJson(res);
+}
+
+export async function saveStrategyPlan(body: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const res = await fetch(apiUrl("/api/race-engineer/prerace/library"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  return parseJson(res);
+}
+
+export async function renameStrategy(id: string, name: string): Promise<void> {
+  const res = await fetch(apiUrl(`/api/race-engineer/prerace/library/${id}/rename`), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name }),
+  });
+  await parseJson(res);
+}
+
+export async function copyStrategy(id: string): Promise<void> {
+  const res = await fetch(apiUrl(`/api/race-engineer/prerace/library/${id}/copy`), { method: "POST" });
+  await parseJson(res);
+}
+
+export async function deleteStrategy(id: string): Promise<void> {
+  const res = await fetch(apiUrl(`/api/race-engineer/prerace/library/${id}`), { method: "DELETE" });
+  await parseJson(res);
+}
+
+export async function recalculateStrategy(id: string): Promise<Record<string, unknown>> {
+  const res = await fetch(apiUrl(`/api/race-engineer/prerace/library/${id}/recalculate`), { method: "POST" });
+  return parseJson(res);
+}
+
+export async function checkStrategyCompatibility(strategy: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const res = await fetch(apiUrl("/api/race-engineer/prerace/compatibility"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ strategy }),
+  });
   return parseJson(res);
 }

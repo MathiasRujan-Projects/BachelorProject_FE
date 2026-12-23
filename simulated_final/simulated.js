@@ -1,4 +1,5 @@
-import { RaceCar3D, WEAR_GRADIENT, DAMAGE_GRADIENT, gradientCss } from "./car3d.js?v=44";
+import { RaceCar3D, WEAR_GRADIENT, DAMAGE_GRADIENT, COMPOUND_HEX, gradientCss } from "./car3d.js?v=51";
+import { PitStrategyCard, fixtureFromUrl } from "./pit-strategy.js?v=4";
 
 const API = "http://localhost:8000";
 const WS_URL = "ws://localhost:8000/ws";
@@ -63,6 +64,8 @@ const COMPOUNDS = {
   7: { name: "Intermediate", img: "Intermediate.png" },
   8: { name: "Wet", img: "Wet.png" },
 };
+
+const COMPOUND_CSS = Object.fromEntries(Object.entries(COMPOUND_HEX).map(([k, hex]) => [k, `#${hex.toString(16).padStart(6, "0")}`]));
 
 // ─── Helpers ───────────────────────────────────────────────────────────────
 function fmtLap(ms) {
@@ -148,6 +151,11 @@ let focusTimer = 0;
     car = c;
     window.raceCar = c;
     status.style.display = "none";
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        c._resize();
+      });
+    });
     c.loadTrack(TRACK_GLB_URL)
       .catch((err) => console.warn("[3D track]", err))
       .then(() => c.warmUp());
@@ -238,8 +246,16 @@ const canvasSizes = new Map();
 function sizeCanvas(canvas) {
   if (!canvasSizes.has(canvas)) {
     const wrap = canvas.parentElement;
-    canvasSizes.set(canvas, { w: wrap.clientWidth, h: wrap.clientHeight });
-    new ResizeObserver(() => canvasSizes.set(canvas, { w: wrap.clientWidth, h: wrap.clientHeight })).observe(wrap);
+    const minH0 = parseFloat(getComputedStyle(wrap).minHeight) || 0;
+    canvasSizes.set(canvas, {
+      w: wrap.clientWidth,
+      h: Math.max(wrap.clientHeight, minH0, 1),
+    });
+    new ResizeObserver(() => {
+      const h = wrap.clientHeight;
+      const minH = parseFloat(getComputedStyle(wrap).minHeight) || 0;
+      canvasSizes.set(canvas, { w: wrap.clientWidth, h: Math.max(h, minH, 1) });
+    }).observe(wrap);
   }
   const { w, h } = canvasSizes.get(canvas);
   const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -678,11 +694,45 @@ const RC_STATES = {
   red: { cls: "flag-red", title: "RED FLAG", sub: "SESSION SUSPENDED · RETURN TO PIT LANE", tower: "RED FLAG" },
   sc: { cls: "flag-sc", title: "SAFETY CAR", sub: "REDUCE SPEED · NO OVERTAKING", tower: "SAFETY CAR" },
   vsc: { cls: "flag-vsc", title: "VIRTUAL SAFETY CAR", sub: "KEEP ABOVE DELTA · NO OVERTAKING", tower: "VSC" },
+  formation: { cls: "flag-formation", title: "FORMATION LAP", sub: "FORM UP · NO OVERTAKING", tower: "FORMATION LAP" },
   yellow: { cls: "flag-yellow", title: "YELLOW FLAG", sub: "HAZARD ON TRACK · NO OVERTAKING", tower: "YELLOW" },
   blue: { cls: "flag-blue", title: "BLUE FLAG", sub: "LET THE FASTER CAR THROUGH", tower: null },
   green: { cls: "flag-green", title: "GREEN FLAG", sub: "TRACK CLEAR · RACING RESUMES", tower: null },
 };
-const rc = { key: "", sig: "", hadHazard: false, greenUntil: 0, redUntil: 0, lastEventSig: "" };
+const rc = { key: "", sig: "", glassKey: "", glassRgb: "", hadHazard: false, greenUntil: 0, redUntil: 0, lastEventSig: "" };
+
+const GLASS_FLAG_ATTR = {
+  red: "red",
+  yellow: "amber",
+  sc: "amber",
+  vsc: "amber",
+  formation: "ice",
+  green: "green",
+  blue: "blue",
+  "": "green",
+};
+
+const GLASS_FLAG_RGB = {
+  red: "239 68 68",
+  yellow: "250 204 21",
+  sc: "250 204 21",
+  vsc: "250 204 21",
+  formation: "226 232 240",
+  green: "34 211 107",
+  blue: "59 130 246",
+  "": "34 211 107",
+};
+
+function applyGlassFlagTint(key) {
+  const tone = GLASS_FLAG_ATTR[key] ?? "green";
+  const rgb = GLASS_FLAG_RGB[key] ?? GLASS_FLAG_RGB.green;
+  if (tone === rc.glassKey && rgb === rc.glassRgb) return;
+  rc.glassKey = tone;
+  rc.glassRgb = rgb;
+  const root = document.documentElement;
+  root.dataset.flagGlass = tone;
+  root.style.setProperty("--flag-tint-rgb", rgb);
+}
 
 function raceControlState(data, now) {
   const sd = data.session_data || {};
@@ -692,9 +742,13 @@ function raceControlState(data, now) {
   if (ev.event_type && ev.event_type !== "RDFL") rc.redUntil = 0;
   rc.lastEventSig = evSig;
   if (now < rc.redUntil) return { key: "red" };
-  const scStatus = Number(sd.safety_car_status);
+  const rawSc = sd.safety_car_status ?? sd.safetyCarStatus;
+  const scMissing = rawSc === undefined || rawSc === null || rawSc === "";
+  const scStatus = scMissing ? NaN : Number(rawSc);
   if (scStatus === 1) return { key: "sc" };
   if (scStatus === 2) return { key: "vsc" };
+  if (scStatus === 3) return { key: "formation" };
+  if (Number.isNaN(scStatus) && (sd.formation_lap || sd.in_formation_hold)) return { key: "formation" };
   const flags = [1, 2, 3].map((n) => Number(sd[`sector${n}_flag`]));
   const yellow = flags.map((f, i) => (f === 3 ? i + 1 : 0)).filter(Boolean);
   if (yellow.length) return { key: "yellow", sectors: yellow };
@@ -706,13 +760,15 @@ function raceControlState(data, now) {
 function renderRaceControl(data, now) {
   const state = raceControlState(data, now);
   let key = state.key;
-  const hazard = ["red", "sc", "vsc", "yellow"].includes(key);
+  const hazard = ["red", "sc", "vsc", "formation", "yellow"].includes(key);
   if (hazard) rc.hadHazard = true;
   else if (rc.hadHazard) {
     rc.hadHazard = false;
     rc.greenUntil = now + 4000;
   }
   if (!key && now < (rc.greenUntil || 0)) key = "green";
+
+  applyGlassFlagTint(key);
 
   const sig = `${key}|${(state.sectors || []).join(",")}`;
   if (sig === rc.sig) return;
@@ -776,9 +832,14 @@ const currentPlayer = { name: "Player", team: UNKNOWN_TEAM };
 const WORD_MS = 190;
 
 function pushRadio(item) {
-  if (radio.items.some((r) => r.id === item.id)) return;
+  const existing = radio.items.find((r) => r.id === item.id);
+  if (existing) {
+    existing.playback = item.playback || existing.playback;
+    renderRadio();
+    return;
+  }
   radio.items.unshift(item);
-  radio.items.length = Math.min(radio.items.length, 3);
+  radio.items.length = Math.min(radio.items.length, 8);
   renderRadio();
 }
 
@@ -800,7 +861,7 @@ function radioCardHtml(item, fresh) {
     </header>
     <div class="tr-body">
       ${lines}
-      <div class="tr-meta">${action ? `<span class="eng-pill ${escapeHtml(action)}">${escapeHtml(action.replace("_", " ").toUpperCase())}</span>` : ""}<span>${escapeHtml(item.lapTxt || "")}</span></div>
+      <div class="tr-meta">${action ? `<span class="eng-pill ${escapeHtml(action)}">${escapeHtml(action.replace("_", " ").toUpperCase())}</span>` : ""}${item.playback ? `<span>${escapeHtml(item.playback)}</span>` : ""}<span>${escapeHtml(item.lapTxt || "")}</span></div>
     </div>
   </article>`;
 }
@@ -814,7 +875,11 @@ function renderRadio() {
   const newest = radio.items[0];
   const fresh = newest.id !== radio.shownId;
   radio.shownId = newest.id;
+  const scroll = feed.scrollTop;
+  const before = feed.scrollHeight;
   feed.innerHTML = radio.items.map((it, i) => radioCardHtml(it, i === 0 && fresh)).join("");
+  const grew = feed.scrollHeight - before;
+  feed.scrollTop = scroll > 0 ? scroll + Math.max(0, grew) : 0;
   if (!fresh) return;
   clearInterval(radio.revealTimer);
   const words = [...feed.querySelectorAll(".tr-card.fresh .w")];
@@ -836,17 +901,18 @@ async function pollEngineer() {
     const res = await fetch(`${API}/api/race-engineer/messages`);
     if (!res.ok) return;
     const payload = await res.json();
-    const msgs = Array.isArray(payload.messages) ? payload.messages.slice(-4) : [];
+    const msgs = Array.isArray(payload.messages) ? payload.messages.slice(-8) : [];
     for (const m of msgs) {
       if (window.RaceRadio) RaceRadio.speakIfRadio(m);
       const lines = Array.isArray(m.lines) && m.lines.length
         ? m.lines.map((l) => ({ who: l.who === "driver" ? "driver" : "engineer", text: l.text || "" }))
         : [{ who: "engineer", text: m.text || "" }];
       pushRadio({
-        id: `live-${m.emitted_utc}`,
+        id: m.event_id ? `live-${m.event_id}` : `live-${m.emitted_utc}`,
         driver: currentPlayer.name,
         team: currentPlayer.team,
         action: m.action,
+        playback: m.playback || "",
         lapTxt: m.live_lap != null ? `LAP ${m.live_lap}` : m.lap_number != null ? `AFTER LAP ${m.lap_number}` : "",
         lines: lines,
       });
@@ -862,32 +928,38 @@ if (window.RaceRadio) {
   RaceRadio.setStatusHandler((text) => {
     if (radioStatus) radioStatus.textContent = text;
   });
-  RaceRadio.bindPtt($("radioPtt"));
+  const radioAskInput = $("radioAsk");
+  RaceRadio.bindPtt($("radioPtt"), {
+    getText: () => (radioAskInput && radioAskInput.value ? radioAskInput.value.trim() : ""),
+    clearText: () => {
+      if (radioAskInput) radioAskInput.value = "";
+    },
+  });
   const askForm = $("radioAskForm");
   if (askForm) {
     askForm.addEventListener("submit", async (event) => {
       event.preventDefault();
-      const input = $("radioAsk");
-      const text = (input.value || "").trim();
-      if (!text) return;
-      input.value = "";
-      if (radioStatus) radioStatus.textContent = "Asking...";
+      const text = (radioAskInput && radioAskInput.value ? radioAskInput.value : "").trim();
+      if (!text || askForm.dataset.busy === "1") return;
+      askForm.dataset.busy = "1";
+      radioAskInput.value = "";
+      if (radioStatus) radioStatus.textContent = "Sending...";
       try {
-        const data = await RaceRadio.askText(text);
+        await RaceRadio.submitTalk(text);
         pushRadio({
-          id: `live-${data.emitted_utc || Date.now()}`,
+          id: `live-ask-${Date.now()}`,
           driver: currentPlayer.name,
           team: currentPlayer.team,
           action: "",
+          playback: "",
           lapTxt: "RADIO",
-          lines: [
-            { who: "driver", text: text },
-            { who: "engineer", text: data.engineer || "" },
-          ],
+          lines: [{ who: "driver", text: text }],
         });
-        if (radioStatus) radioStatus.textContent = "Answered";
+        if (radioStatus) radioStatus.textContent = "Sent — reply plays on team radio when ready.";
       } catch (_err) {
         if (radioStatus) radioStatus.textContent = "Could not reach the engineer";
+      } finally {
+        askForm.dataset.busy = "0";
       }
     });
   }
@@ -1003,7 +1075,7 @@ function demoFrame(now) {
     session: { track_name: DEMO_TRACK, track_length_m: DEMO_TRACK_LEN, total_laps: 58, session_type: 15 },
     session_data: {
       session_time_left: 5400 - t, weather: 1, track_temperature: 38, air_temperature: 24,
-      safety_car_status: between(62, 74) ? 2 : between(80, 92) ? 1 : 0,
+      safety_car_status: between(0, 22) ? 3 : between(62, 74) ? 2 : between(80, 92) ? 1 : 0,
       sector1_flag: 0,
       sector2_flag: between(28, 40) ? 3 : 0,
       sector3_flag: between(104, 110) ? 2 : 0,
@@ -1044,6 +1116,14 @@ function demoFrame(now) {
 let latest = null;
 let liveAt = 0;
 let source = "demo";
+const pitCard = new PitStrategyCard($("pitPlan"), {
+  api: API,
+  tyresPath: TYRES,
+  compounds: COMPOUNDS,
+  colors: COMPOUND_CSS,
+  fixture: fixtureFromUrl(window.location.search),
+});
+pitCard.setMode(source === "live" ? "live" : "demo");
 const TEST_LAP_S = 5;
 let testLaps = [];
 let testStart = 0;
@@ -1074,8 +1154,9 @@ function noteTestLap(row) {
     RaceRadio.speakIfRadio({
       speak: true,
       kind: "lap_radio",
+      event_id: `test-lap-${row.lap}`,
       text: row.radio_line,
-      emitted_utc: `test-${row.lap}`,
+      emitted_utc: new Date().toISOString(),
     });
   }
 }
@@ -1219,8 +1300,14 @@ function setSource(next) {
   demoRadioFired = new Set();
   testFired = new Set();
   renderRadio();
-  if (source === "demo") demoStart = performance.now();
-  if (source === "live") void pollEngineer();
+  if (source === "demo") {
+    demoStart = performance.now();
+    pitCard.setMode("demo");
+  }
+  if (source === "live") {
+    void pollEngineer();
+    pitCard.setMode("live");
+  }
   syncSourceButtons();
 }
 
@@ -1236,6 +1323,7 @@ async function startTest() {
     testStart = performance.now();
     testFired = new Set();
     source = "test";
+    pitCard.setMode("off");
     radio.items = [];
     radio.shownId = null;
     renderRadio();
@@ -1314,10 +1402,30 @@ function connect() {
 }
 connect();
 
+function bindPortraitBannerInset() {
+  const topbar = document.querySelector(".topbar");
+  if (!topbar) return;
+  const sync = () => {
+    const rect = topbar.getBoundingClientRect();
+    document.documentElement.style.setProperty("--port-topbar-bottom", `${Math.ceil(rect.bottom)}px`);
+  };
+  sync();
+  new ResizeObserver(sync).observe(topbar);
+  window.addEventListener("resize", sync, { passive: true });
+}
+bindPortraitBannerInset();
+
 function frame(now) {
   if (source === "live") {
     syncSourceButtons();
-    if (latest) render(latest, now);
+    if (latest) {
+      pitCard.setLive({
+        session: latest.session_uid,
+        visualId: latest.tyre_data?.tyre_compound_visual,
+        lap: latest.lap?.current_lap_num,
+      });
+      render(latest, now);
+    }
   } else if (source === "test") {
     render(testFrame(now), now);
   } else {

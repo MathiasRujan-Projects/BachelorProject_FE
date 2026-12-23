@@ -2,7 +2,7 @@
  * car3d.js — fixed-camera 3D car for the race control view.
  *
  *   const car = new RaceCar3D(canvas);
- *   await car.load("../3dModel/fia_f1_2026_car.glb");
+ *   await car.load("../3dModel/fia_f1_2026_car_opt.glb");
  *   car.update({ tyreWear: { FL: 24, ... }, damage: { frontWingR: 32, ... }, speed: 284, compound: 16 });
  *
  * Any damage value that increases triggers a camera fly-in to that part, a glow pulse,
@@ -12,7 +12,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
-// Mesh groups from tools/glb-inspector.html (fia_f1_2026_car.glb).
+// Mesh groups documented against fia_f1_2026_car.glb (runtime loads fia_f1_2026_car_opt.glb).
 const MESH_EXACT = {
   frontWing: ["Object_127", "Object_165", "Object_168", "Object_351"],
   rearWing: ["Object_35", "Object_37", "Object_106", "Object_108", "Object_342", "Object_344"],
@@ -113,7 +113,7 @@ const DAMAGE_STOPS = [[0, 0x18d35a], [40, 0xffd23f], [80, 0xff1e2d]];
 // On the car only damaged parts are tinted, so the scale starts at yellow.
 const DAMAGE_TINT_STOPS = [[0, 0xffd23f], [45, 0xff8a00], [80, 0xff1e2d]];
 // Pirelli sidewall / logo colours (UDP visual compound ids).
-const COMPOUND_HEX = {
+export const COMPOUND_HEX = {
   16: 0xe10600,
   17: 0xffd200,
   18: 0xf4f5f7,
@@ -138,7 +138,6 @@ const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
 
 export const WEAR_GRADIENT = WEAR_STOPS;
 export const DAMAGE_GRADIENT = DAMAGE_STOPS;
-export const DAMAGE_TINT_GRADIENT = DAMAGE_TINT_STOPS;
 export function gradientCss(stops, value) {
   return `#${gradient(stops, value).getHexString()}`;
 }
@@ -166,7 +165,13 @@ export class RaceCar3D {
     this._speedShown = 0;
     this._lastTick = 0;
 
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, premultipliedAlpha: true });
+    const renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      alpha: true,
+      premultipliedAlpha: true,
+      preserveDrawingBuffer: true,
+    });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     renderer.setClearColor(clearColor, 0);
@@ -1134,14 +1139,19 @@ export class RaceCar3D {
 
   _stageSize() {
     const el = this.canvas.parentElement || this.canvas;
-    const w = el.clientWidth || 400;
-    const h = el.clientHeight || 300;
+    const rect = el.getBoundingClientRect();
+    const w = Math.max(1, Math.round(rect.width) || el.clientWidth || 400);
+    const h = Math.max(1, Math.round(rect.height) || el.clientHeight || 300);
     const rail = el.closest(".hero")?.querySelector(".hero-rail");
     let railW = 0;
     if (rail) {
       const er = el.getBoundingClientRect();
       const rr = rail.getBoundingClientRect();
-      railW = Math.max(0, er.right - rr.left);
+      const overlapsVertically = rr.top < er.bottom && rr.bottom > er.top;
+      const railOnRight = rr.left > er.left + er.width * 0.45;
+      if (overlapsVertically && railOnRight && rr.left < er.right) {
+        railW = Math.max(0, er.right - rr.left);
+      }
     }
     return { w, h, viewW: Math.max(1, w - railW) };
   }
@@ -1149,7 +1159,11 @@ export class RaceCar3D {
   _applyProjection() {
     const { w, h, viewW } = this._stageSize();
     this.camera.aspect = viewW / h;
-    this.camera.setViewOffset(viewW, h, 0, 0, w, h);
+    if (viewW >= w - 1) {
+      this.camera.clearViewOffset();
+    } else {
+      this.camera.setViewOffset(viewW, h, 0, 0, w, h);
+    }
     this.camera.updateProjectionMatrix();
   }
 
