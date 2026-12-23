@@ -2,9 +2,9 @@
 
 Browser surfaces for the academic race-engineer system: **live race control** (timing, 3D car, radio playback) and a **post-session analytics dashboard** (telemetry charts, sessions, ML readiness, driver profile, pre-race strategy planner UI).
 
-Charts and profile numbers describe **stored telemetry**. They are **not** a pit instruction. Phase 5 box authority lives in the [backend](https://github.com/Tiaszz-03/BachelorProject_BE).
+Charts and profile numbers describe **stored telemetry**. They are **not** a pit instruction. Phase 5 box authority lives in the [backend](https://github.com/MathiasRujan-Projects/BachelorProject_BE).
 
-**Related:** [Backend](https://github.com/Tiaszz-03/BachelorProject_BE) (cleanup: [`cleanup/build-2.3-audit`](https://github.com/Tiaszz-03/BachelorProject_BE/tree/cleanup/build-2.3-audit)) · [ElevenLabs-Radio clips](https://github.com/Tiaszz-03/ElevenLabs-Radio)
+**Related:** [Backend](https://github.com/MathiasRujan-Projects/BachelorProject_BE) ([`v1.0.0-thesis`](https://github.com/MathiasRujan-Projects/BachelorProject_BE/releases/tag/v1.0.0-thesis)) · [ElevenLabs-Radio clips](https://github.com/MathiasRujan-Projects/ElevenLabs-Radio)
 
 ## What this repository does
 
@@ -24,7 +24,7 @@ Charts and profile numbers describe **stored telemetry**. They are **not** a pit
 | Analytics API client | [`analytics-dashboard/src/api/client.ts`](analytics-dashboard/src/api/client.ts) |
 | Regression tests | [`race-radio.test.js`](race-radio.test.js), [`analytics-dashboard/raceEvents.coalesce.test.mjs`](analytics-dashboard/raceEvents.coalesce.test.mjs) |
 
-## Architecture (frozen build 2.3)
+## Architecture (`v1.0.0-thesis`)
 
 ```mermaid
 flowchart LR
@@ -41,7 +41,7 @@ flowchart LR
 
 ## Repository map
 
-Tracked layout on audit branch `cleanup/build-2.3-audit`. Full listing: [`docs/audit/REPOSITORY_TREES.md`](docs/audit/REPOSITORY_TREES.md).
+Tracked layout at `v1.0.0-thesis` (feature freeze: 1 Dec 2026). Full listing: [`docs/audit/REPOSITORY_TREES.md`](docs/audit/REPOSITORY_TREES.md).
 
 ```text
 index.html                 redirect to race control
@@ -79,7 +79,7 @@ Hash routes in [`analytics-dashboard/src/App.tsx`](analytics-dashboard/src/App.t
 | --- | --- |
 | **Node.js** | **22+** (root `package.json` `engines`; CI uses 22) |
 | **Python** | 3.x for `python -m http.server` (`start-dev.ps1`) |
-| **Backend** | [BachelorProject_BE](https://github.com/Tiaszz-03/BachelorProject_BE) on **port 8000** |
+| **Backend** | [BachelorProject_BE](https://github.com/MathiasRujan-Projects/BachelorProject_BE) on **port 8000** |
 | **Network (race control)** | jsDelivr CDN for Three.js **0.165.0**; Google Fonts (Titillium Web, JetBrains Mono) |
 
 ### External CDN and fonts (race control)
@@ -127,7 +127,7 @@ npm run typecheck        # analytics-dashboard tsc --noEmit
 npm run build:analytics  # npm ci + vite build → analytics/
 ```
 
-CI (see [`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the same on pull requests.
+CI (see [`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the same on pull requests (`validate` passed on `v1.0.0-thesis`, commit `d71bd85`). Prior live sessions were recorded before the 1 Dec 2026 feature freeze; the post-cleanup integrated live smoke test with the backend is **deferred** (not run or claimed passed).
 
 ## Radio communication (browser role)
 
@@ -163,4 +163,4 @@ Do not change these contracts in the frontend during feature freeze without a co
 
 ## Bachelor project context
 
-Frontend frozen at tag **build-2.3**. Cleanup and examiner-facing docs are on branch `cleanup/build-2.3-audit` ([#18](https://github.com/Tiaszz-03/BachelorProject_FE/pull/18) → `feature/race-engineer-ui-baseline`). Strategy and Phase 5 logic remain in the [backend](https://github.com/Tiaszz-03/BachelorProject_BE/tree/cleanup/build-2.3-audit).
+Frontend for the VIA University College bachelor project submission (18 Dec 2026). Feature freeze took effect on **1 Dec 2026**; the frozen academic release is [**`v1.0.0-thesis`**](https://github.com/MathiasRujan-Projects/BachelorProject_FE/releases/tag/v1.0.0-thesis) (`d71bd85`, incorporating [PR #18](https://github.com/MathiasRujan-Projects/BachelorProject_FE/pull/18)). Strategy and Phase 5 pit authority remain in the [backend](https://github.com/MathiasRujan-Projects/BachelorProject_BE).
